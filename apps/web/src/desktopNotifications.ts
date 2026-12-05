@@ -6,7 +6,7 @@ import type {
 } from "@t3tools/contracts";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
 import { create } from "zustand";
-import type { SidebarThreadStatus } from "./components/Sidebar.logic";
+import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
 export const useDesktopNotifications = create<{
   items: readonly DesktopNotification[];
@@ -64,7 +64,7 @@ export function latestRunReadState(thread: {
  */
 export function desktopTurnState(
   run: ThreadRunSummary | null,
-  status: SidebarThreadStatus,
+  status: ThreadListStatus,
 ): DesktopNotificationThread["turnState"] {
   if (run === null) return null;
   switch (run.status) {

@@ -42,15 +42,15 @@ export function SidebarNotifications() {
   const gt = useGT();
   if (!enabled || !notificationBridge()) return null;
   const kindTitles: Record<DesktopNotificationKind, string> = {
-    approval: gt("Approval required"),
-    input: gt("Input required"),
-    failed: gt("Turn failed"),
-    completed: gt("Turn completed"),
+    approval: gt`Approval required`,
+    input: gt`Input required`,
+    failed: gt`Turn failed`,
+    completed: gt`Turn completed`,
   };
   const unread = items.filter((item) => !item.read);
   const visible = showAll ? items : unread;
   const report = () =>
-    toastManager.add({ type: "error", title: gt("Could not mark notification as read") });
+    toastManager.add({ type: "error", title: gt`Could not mark notification as read` });
   const openThread = (item: DesktopNotification) => {
     setOpen(false);
     void navigate({
@@ -70,9 +70,7 @@ export function SidebarNotifications() {
                   <SidebarMenuButton
                     size="icon"
                     className="relative"
-                    aria-label={
-                      unread.length ? gt("Notifications, unread items") : gt("Notifications")
-                    }
+                    aria-label={unread.length ? gt`Notifications, unread items` : gt`Notifications`}
                   />
                 }
               />
@@ -86,11 +84,11 @@ export function SidebarNotifications() {
               />
             )}
           </TooltipTrigger>
-          <TooltipPopup side="top">{gt("Notifications")}</TooltipPopup>
+          <TooltipPopup side="top">{gt`Notifications`}</TooltipPopup>
         </Tooltip>
         <PopoverPopup side="top" align="start" sideOffset={10} width="lg">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <PopoverTitle>{gt("Notifications")}</PopoverTitle>
+            <PopoverTitle>{gt`Notifications`}</PopoverTitle>
             <button
               type="button"
               disabled={unread.length === 0}
@@ -113,8 +111,8 @@ export function SidebarNotifications() {
               onClick={() => setShowAll(false)}
             >
               {unread.length
-                ? gt("Unread ({count})", { count: unread.length })
-                : gt("Unread", { $context: "filter showing unread notifications" })}
+                ? gt`Unread (${{ count: unread.length }})`
+                : gt({ context: "filter showing unread notifications" })`Unread`}
             </button>
             <button
               type="button"
@@ -122,13 +120,13 @@ export function SidebarNotifications() {
               className={showAll ? "text-popover-foreground" : "text-muted-foreground"}
               onClick={() => setShowAll(true)}
             >
-              {gt("All", { $context: "filter showing every notification" })}
+              {gt({ context: "filter showing every notification" })`All`}
             </button>
           </div>
           <div className="max-h-96 overflow-y-auto">
             {visible.length === 0 && (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                {showAll ? gt("No notifications") : gt("No unread notifications")}
+                {showAll ? gt`No notifications` : gt`No unread notifications`}
               </p>
             )}
             {visible.map((item) => {
@@ -151,7 +149,7 @@ export function SidebarNotifications() {
                       <span className="block truncate text-xs font-medium">{item.threadTitle}</span>
                       <span className="block text-xs text-muted-foreground">
                         {item.resolved
-                          ? gt("{title} · Resolved", { title: kindTitles[item.kind] })
+                          ? gt`${{ title: kindTitles[item.kind] }} · Resolved`
                           : kindTitles[item.kind]}
                       </span>
                       <span className="block truncate text-2xs text-muted-foreground">
@@ -165,7 +163,7 @@ export function SidebarNotifications() {
                         render={
                           <button
                             type="button"
-                            aria-label={gt("Mark {thread} as read", { thread: item.threadTitle })}
+                            aria-label={gt`Mark ${{ thread: item.threadTitle }} as read`}
                             className="shrink-0 p-1 text-muted-foreground hover:text-popover-foreground"
                             onClick={() => {
                               void updateDesktopNotifications({
@@ -178,7 +176,7 @@ export function SidebarNotifications() {
                       >
                         <CheckIcon className="size-3.5" />
                       </TooltipTrigger>
-                      <TooltipPopup>{gt("Mark as read")}</TooltipPopup>
+                      <TooltipPopup>{gt`Mark as read`}</TooltipPopup>
                     </Tooltip>
                   )}
                 </div>
