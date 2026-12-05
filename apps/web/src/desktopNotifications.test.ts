@@ -6,7 +6,8 @@ import {
   hasUnreadDesktopCompletion,
   latestRunReadState,
 } from "./desktopNotifications";
-import { hasUnseenCompletion, resolveThreadStatusPill } from "./components/Sidebar.logic";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadStatusPill } from "./components/Sidebar.logic";
 
 const threadRef = { environmentId: EnvironmentId.make("local"), threadId: ThreadId.make("thread") };
 const completion: DesktopNotification = {

@@ -26,7 +26,7 @@ import { useEnvironments } from "../../state/environments";
 import { environmentShell } from "../../state/shell";
 import { resolveThreadRouteRef } from "../../threadRoutes";
 import { useClientSettings } from "../../hooks/useSettings";
-import { resolveSidebarThreadStatus } from "../Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { setInboxBadge } from "../../threadNotifications";
 
 function EnvironmentNotifications({
@@ -56,7 +56,7 @@ function EnvironmentNotifications({
       threads: snapshot.threads.flatMap((rawThread): DesktopNotificationThread[] => {
         if (rawThread.lineage.relationshipToParent === "subagent") return [];
         const thread = presentThreadShell(environmentId, rawThread);
-        const status = resolveSidebarThreadStatus(thread);
+        const status = resolveThreadListStatus(thread);
         const turnState = desktopTurnState(thread.latestRun, status);
         return [
           {
