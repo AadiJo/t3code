@@ -68,7 +68,7 @@ On web and desktop, drag a thread in **Active** to change its position. When a t
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works).
+Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. Drag a project folder by its name to reorder it, and the first reorder switches **Project order** to **Manual** on that client. Thread drag-reordering is disabled in this mode (dragging a thread onto the composer on web/desktop still works), and the Working section is off.
 
 ## Settle, snooze, and archive
 
