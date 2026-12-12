@@ -680,9 +680,61 @@ describe("V2 session presentation", () => {
           ],
           optimisticMessages: [],
         }),
-        // Queued input and unread steers wait beside the composer until they run or are read.
+      ).toHaveLength(inputIntent === "queued_turn" ? 0 : 1);
+      // A view with its own unread-steer area keeps them out until the agent reads them.
+      expect(
+        deriveTimelineEntriesFromVisibleTurnItems({
+          visibleTurnItems: [
+            {
+              position: 0,
+              visibility: "local",
+              sourceThreadId: projection.thread.id,
+              sourceItemId: dispatchedItem.id,
+              item: { ...dispatchedItem, inputIntent, status: "pending" },
+            },
+          ],
+          optimisticMessages: [],
+          unreadSteers: { activeRunId: runId },
+        }),
       ).toHaveLength(inputIntent === "turn_start" ? 1 : 0);
     }
+    // Dispatch records a steer completed at its own start before the provider reports it pending;
+    // that record must not flash into the timeline while its run is active.
+    const steerAt = (input: {
+      readonly completedAt: DateTime.Utc;
+      readonly activeRunId: RunId | null;
+      readonly messageId?: MessageId;
+    }) =>
+      deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [
+          {
+            position: 0,
+            visibility: "local",
+            sourceThreadId: projection.thread.id,
+            sourceItemId: dispatchedItem.id,
+            item: {
+              ...dispatchedItem,
+              inputIntent: "steer",
+              status: "completed",
+              completedAt: input.completedAt,
+              messageId: input.messageId ?? messageId,
+            },
+          },
+        ],
+        optimisticMessages: [],
+        unreadSteers: { activeRunId: input.activeRunId },
+      }).length;
+    const readAt = DateTime.add(now, { seconds: 5 });
+    expect(steerAt({ completedAt: now, activeRunId: runId })).toBe(0);
+    expect(steerAt({ completedAt: readAt, activeRunId: runId })).toBe(1);
+    expect(steerAt({ completedAt: now, activeRunId: null })).toBe(1);
+    expect(
+      steerAt({
+        completedAt: now,
+        activeRunId: runId,
+        messageId: MessageId.make("async-answer:request-1"),
+      }),
+    ).toBe(1);
     const promotedEntries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [
         {

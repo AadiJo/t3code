@@ -582,6 +582,11 @@ export interface TimelineEntriesInput {
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
   readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
   readonly resolve?: MessageResolver;
+  /**
+   * Set by a view that shows unread steers beside its composer: they stay out of the timeline
+   * until the agent reads them. Views without that area leave it unset and show steers inline.
+   */
+  readonly unreadSteers?: { readonly activeRunId: string | null };
 }
 
 export interface TimelineEntriesProjection {
@@ -637,7 +642,11 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     )
       continue;
     // An unread steer waits beside the composer; counting it committed keeps its optimistic copy out.
-    if (item.type === "user_message" && isUnreadSteerItem(item)) {
+    if (
+      input.unreadSteers !== undefined &&
+      item.type === "user_message" &&
+      isUnreadSteerItem(item, input.unreadSteers.activeRunId)
+    ) {
       committedMessageIds.add(item.messageId);
       continue;
     }
@@ -829,7 +838,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   for (const message of input.optimisticMessages) {
     if (
       message.inputIntent !== "queued_turn" &&
-      message.inputIntent !== "steer" &&
+      (input.unreadSteers === undefined || message.inputIntent !== "steer") &&
       !retainedMessageIds.has(message.id)
     ) {
       retainedMessageIds.add(message.id);
@@ -1010,6 +1019,13 @@ function samePlanStatuses(
   });
 }
 
+export function sameUnreadSteers(
+  left: TimelineEntriesInput["unreadSteers"],
+  right: TimelineEntriesInput["unreadSteers"],
+): boolean {
+  return left?.activeRunId === right?.activeRunId && (left === undefined) === (right === undefined);
+}
+
 function reuseTimelineEntries(
   input: TimelineEntriesInput,
   previous: TimelineEntriesProjection,
@@ -1023,7 +1039,9 @@ function reuseTimelineEntries(
     !shallow(input.attempts, before.attempts) ||
     !shallow(input.nodes, before.nodes) ||
     !samePlanStatuses(input.plans, before.plans) ||
-    input.resolve !== before.resolve
+    input.resolve !== before.resolve ||
+    // A run ending changes which steers count as unread without changing their items.
+    !sameUnreadSteers(input.unreadSteers, before.unreadSteers)
   ) {
     return null;
   }
