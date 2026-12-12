@@ -6718,6 +6718,16 @@
   "48b6684ebd5e0190": "Disponível quando o worktree da thread estiver configurado.",
   "f8abce94738017ae": "Falha ao compactar o contexto.",
   "b5c3bd0f05b3cde3": "O chat não está pronto para receber entrada agora.",
+  "7dddb97029a4e9f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steer waiting"],
+        "other": [["count"], " steers waiting"]
+      }
+    ]
+  ],
   "a4207f6bc2774754": [
     [
       "count",
@@ -10636,6 +10646,18 @@
       }
     ]
   ],
+  "ca2db7ea33084b9a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steer waiting to be read"],
+        "other": [["count"], " steers waiting to be read"]
+      }
+    ]
+  ],
+  "2f61fd8d7d7dc60d": "Aguardando o agente ler isto. Ele lê os direcionamentos entre as etapas, depois que um comando em execução termina.",
+  "5661986afecc9e5e": "Direcionamento · aguardando leitura",
   "5d10a3131a8d5949": "Automação",
   "5582011065039481": "Agente",
   "d506b798402041ab": "Enviar agora",
@@ -11245,10 +11267,8 @@
   "a15d535be88d2ed9": "O snapshot é grande demais para copiar.",
   "dfcaa7a8efd41b6e": "Você",
   "62ded9fcbceb5b7b": [["name"], " (convidado)"],
-  "2f61fd8d7d7dc60d": "Aguardando o agente ler isto. Ele lê os direcionamentos entre as etapas, depois que um comando em execução termina.",
   "90005ecaf617a07c": "Estava na fila e depois foi promovido para direcionar o turno ativo",
   "ad7ed8b0d622f0f2": "Direcionou o turno ativo",
-  "5661986afecc9e5e": "Direcionamento · aguardando leitura",
   "7aed2deab99c1f43": "Direcionamento",
   "6e597eeb80483dda": "Editar a partir daqui",
   "5b30ae788fdc4fd0": "Enviando…",

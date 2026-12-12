@@ -133,6 +133,7 @@ import {
   workflowOpeningParentThreadId,
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
+  getUnreadSteers,
   getUserQueuedThreadRuns,
   threadCanSteer,
   threadSupportsProviderHandoff,
@@ -397,7 +398,12 @@ import {
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
-import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
+import {
+  QueuedRunsControl,
+  type QueuedRunsControlHandle,
+  unconfirmedSteers,
+  UnreadSteers,
+} from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
@@ -3758,6 +3764,9 @@ export default function ChatView(props: ChatViewProps) {
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
   const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
+  const unreadSteerCount =
+    (serverProjection ? getUnreadSteers(serverProjection).length : 0) +
+    unconfirmedSteers(serverProjection, optimisticUserMessages).length;
   // The queue control is mounted for every server thread but joins the footer only while it shows
   // something, by its own rule: an optimistic message stops counting once the server has it.
   const hasQueuedTurns =
@@ -3770,6 +3779,15 @@ export default function ChatView(props: ChatViewProps) {
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
+      unreadSteerCount === 0
+        ? null
+        : gt`${plural(
+            { count: unreadSteerCount },
+            {
+              one: gtPart`${{ count: unreadSteerCount }} steer waiting`,
+              other: gtPart`${{ count: unreadSteerCount }} steers waiting`,
+            },
+          )}`,
       queuedRunCount === 0
         ? null
         : gt`${plural(
@@ -3783,12 +3801,13 @@ export default function ChatView(props: ChatViewProps) {
       .filter((part) => part !== null)
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
-  // its lifecycle status, guest messages awaiting you, then your queued messages.
+  // its lifecycle status, guest messages awaiting you, your unread steers, then your queued messages.
   const timelineFooter =
     pendingHandoff === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
+    unreadSteerCount === 0 &&
     !hasQueuedTurns &&
     missingWorkspace === null ? null : (
       <>
@@ -3809,6 +3828,16 @@ export default function ChatView(props: ChatViewProps) {
             threadRef={scopeThreadRef(activeThread.environmentId, activeThread.id)}
             onImageExpand={onExpandTimelineImageStable}
             onFileOpen={openFileAttachmentStable}
+          />
+        ) : null}
+        {unreadSteerCount > 0 && isServerThread && activeThread ? (
+          <UnreadSteers
+            environmentId={activeThread.environmentId}
+            threadId={activeThread.id}
+            optimisticMessages={optimisticUserMessages}
+            timestampFormat={timestampFormat}
+            onOpenThread={onOpenRelatedThreadStable}
+            onImageExpand={onExpandDraftImage}
           />
         ) : null}
         {hasQueuedTurns ? queuedRunsControl : null}

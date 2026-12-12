@@ -6582,6 +6582,16 @@
   "48b6684ebd5e0190": "Available once the thread's worktree is set up.",
   "f8abce94738017ae": "Failed to compact context.",
   "b5c3bd0f05b3cde3": "The chat isn't ready to accept input right now.",
+  "7dddb97029a4e9f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steer waiting"],
+        "other": [["count"], " steers waiting"]
+      }
+    ]
+  ],
   "a4207f6bc2774754": [
     [
       "count",
@@ -10439,6 +10449,18 @@
       }
     ]
   ],
+  "ca2db7ea33084b9a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steer waiting to be read"],
+        "other": [["count"], " steers waiting to be read"]
+      }
+    ]
+  ],
+  "2f61fd8d7d7dc60d": "Waiting for the agent to read this. It reads steers between steps, after a running command finishes.",
+  "5661986afecc9e5e": "Steer · waiting to be read",
   "5d10a3131a8d5949": "Automation",
   "5582011065039481": "Agent",
   "d506b798402041ab": "Send now",
@@ -11045,10 +11067,8 @@
   "a15d535be88d2ed9": "The snapshot is too large to copy.",
   "dfcaa7a8efd41b6e": "You",
   "62ded9fcbceb5b7b": [["name"], " (guest)"],
-  "2f61fd8d7d7dc60d": "Waiting for the agent to read this. It reads steers between steps, after a running command finishes.",
   "90005ecaf617a07c": "Originally queued, then promoted to steer the active turn",
   "ad7ed8b0d622f0f2": "Steered the active turn",
-  "5661986afecc9e5e": "Steer · waiting to be read",
   "7aed2deab99c1f43": "Steer",
   "6e597eeb80483dda": "Edit from here",
   "5b30ae788fdc4fd0": "Sending…",

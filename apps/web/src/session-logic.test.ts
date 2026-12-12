@@ -680,7 +680,8 @@ describe("V2 session presentation", () => {
           ],
           optimisticMessages: [],
         }),
-      ).toHaveLength(inputIntent === "queued_turn" ? 0 : 1);
+        // Queued input and unread steers wait beside the composer until they run or are read.
+      ).toHaveLength(inputIntent === "turn_start" ? 1 : 0);
     }
     const promotedEntries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [
