@@ -17,6 +17,7 @@ import {
   type TurnItemId,
 } from "@t3tools/contracts";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
+import { isUnreadSteerItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
@@ -635,6 +636,11 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       item.status === "pending"
     )
       continue;
+    // An unread steer waits beside the composer; counting it committed keeps its optimistic copy out.
+    if (item.type === "user_message" && isUnreadSteerItem(item)) {
+      committedMessageIds.add(item.messageId);
+      continue;
+    }
     if (
       item.type === "user_message" &&
       foldedAnswerRunIdByMessageId.get(item.messageId) === item.runId
@@ -821,7 +827,11 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   }
 
   for (const message of input.optimisticMessages) {
-    if (message.inputIntent !== "queued_turn" && !retainedMessageIds.has(message.id)) {
+    if (
+      message.inputIntent !== "queued_turn" &&
+      message.inputIntent !== "steer" &&
+      !retainedMessageIds.has(message.id)
+    ) {
       retainedMessageIds.add(message.id);
       entries.push({
         id: message.id,

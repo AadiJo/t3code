@@ -5,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   deriveThreadQueueWorkflowState,
+  getUnreadSteers,
   queuedRunMoves,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import {
@@ -558,6 +559,130 @@ export function QueuedRunsControl({
 
 type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
 
+type OptimisticMessage = Pick<ChatMessage, "id" | "inputIntent" | "text" | "attachments">;
+
+/** Steers sent while the server has not recorded them yet. */
+export function unconfirmedSteers(
+  projection: Pick<ThreadQueueProjection, "messages" | "visibleTurnItems"> | null | undefined,
+  optimisticMessages: ReadonlyArray<OptimisticMessage>,
+): ReadonlyArray<OptimisticMessage> {
+  const known = new Set<string>([
+    ...(projection?.messages ?? []).map((message) => message.id),
+    ...(projection?.visibleTurnItems ?? []).flatMap(({ item }) =>
+      item.type === "user_message" ? [item.messageId] : [],
+    ),
+  ]);
+  return optimisticMessages.filter(
+    (message) => message.inputIntent === "steer" && !known.has(message.id),
+  );
+}
+
+/**
+ * Steers the agent has not read yet. They wait at the end of the chat, above queued messages,
+ * so new output never pushes them out of view; once read they join the conversation.
+ */
+export function UnreadSteers(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly optimisticMessages: ReadonlyArray<OptimisticMessage>;
+  readonly timestampFormat: TimestampFormat;
+  readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
+  readonly onImageExpand: (preview: ExpandedImagePreview) => void;
+}) {
+  const gt = useGT();
+  const projection = useQuietThreadProjection(
+    scopeThreadRef(props.environmentId, props.threadId),
+  )?.projection;
+  const steers = projection ? getUnreadSteers(projection) : [];
+  const imageResources = steers.flatMap(({ attachments }) =>
+    attachments.flatMap((attachment) =>
+      isImageAttachment(attachment)
+        ? [{ _tag: "attachment" as const, attachmentId: attachment.id }]
+        : [],
+    ),
+  );
+  const imageUrls = useAssetUrls(props.environmentId, imageResources);
+  const imageUrlById = new Map(
+    imageUrls.flatMap((url, index) => {
+      const resource = imageResources[index];
+      return url && resource ? [[resource.attachmentId, url] as const] : [];
+    }),
+  );
+  const items = [
+    ...steers.map((steer) => ({
+      key: steer.messageId,
+      message: steer.message,
+      text: steer.text,
+      thumbnails: steer.attachments
+        .filter(isImageAttachment)
+        .map<ChatImageAttachment>((attachment) => {
+          const previewUrl = imageUrlById.get(attachment.id);
+          return { ...attachment, type: "image", ...(previewUrl ? { previewUrl } : {}) };
+        }),
+    })),
+    ...unconfirmedSteers(projection, props.optimisticMessages).map((message) => ({
+      key: message.id,
+      message: undefined,
+      text: message.text,
+      thumbnails: (message.attachments ?? []).filter(isImageAttachment),
+    })),
+  ];
+  if (items.length === 0) return null;
+  return (
+    <section
+      aria-label={gt`${plural(
+        { count: items.length },
+        {
+          one: part`${{ count: items.length }} steer waiting to be read`,
+          other: part`${{ count: items.length }} steers waiting to be read`,
+        },
+      )}`}
+      data-thread-unread-steers="true"
+      className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-2 pb-4"
+    >
+      <ol className="flex flex-col items-end gap-3">
+        {items.map((item) => (
+          <li key={item.key} className="group/queued flex w-full flex-col items-end gap-1">
+            <SharedTooltipTrigger
+              render={
+                <div
+                  className="me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground"
+                  data-user-message-intent="steer"
+                />
+              }
+              label={gt`Waiting for the agent to read this. It reads steers between steps, after a running command finishes.`}
+            >
+              <Clock3Icon aria-hidden="true" className="size-3" />
+              {gt`Steer · waiting to be read`}
+            </SharedTooltipTrigger>
+            <QueuedMessage
+              variant="steer"
+              environmentId={props.environmentId}
+              message={item.message}
+              previewText={
+                isAttachmentOnlyBootstrapPrompt(item.text)
+                  ? ""
+                  : trimMessageText(
+                      composerFileLinksToPlainText(
+                        replaceComposerContextReferences(item.text, (reference) => reference.label),
+                      ),
+                    )
+              }
+              thumbnails={item.thumbnails}
+              isEditing={false}
+              timestampFormat={props.timestampFormat}
+              onOpenThread={props.onOpenThread}
+              onImageExpand={props.onImageExpand}
+            >
+              {null}
+            </QueuedMessage>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function QueuedMessageText({ text }: { readonly text: string }) {
   const parts: ReactNode[] = [];
   let cursor = 0;
@@ -579,6 +704,8 @@ function QueuedMessageText({ text }: { readonly text: string }) {
 
 /** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
 function QueuedMessage(props: {
+  /** A steer was sent to the running turn but not read yet; a queued turn was not sent at all. */
+  readonly variant?: "queued" | "steer";
   readonly environmentId: EnvironmentId;
   readonly message: QueuedRunMessage | undefined;
   readonly previewText: string;
@@ -639,15 +766,17 @@ function QueuedMessage(props: {
       {presentation?.guestName === undefined ? null : (
         <GuestMessageName name={presentation.guestName} />
       )}
-      {/* Dashed and unfilled: a turn that has not been sent yet. */}
+      {/* Dashed and unfilled: a turn not sent yet. Filled but dimmed: a steer sent, not yet read. */}
       <div
         className={cn(
-          "flex min-w-0 max-w-[80%] flex-col rounded-2xl border border-dashed text-sm",
-          props.isEditing
-            ? "border-primary/60 text-foreground"
-            : attribution === "guest"
-              ? "border-guest/50 text-muted-foreground"
-              : "border-muted-foreground/40 text-muted-foreground",
+          "flex min-w-0 max-w-[80%] flex-col rounded-2xl text-sm",
+          props.variant === "steer"
+            ? "bg-message text-message-foreground opacity-75"
+            : props.isEditing
+              ? "border border-dashed border-primary/60 text-foreground"
+              : attribution === "guest"
+                ? "border border-dashed border-guest/50 text-muted-foreground"
+                : "border border-dashed border-muted-foreground/40 text-muted-foreground",
           fold === null && "px-3 py-2",
           fold !== null && expanded && "w-full",
         )}

@@ -49,6 +49,48 @@ export interface ThreadQueueWorkflowState {
   readonly canSendNow: boolean;
 }
 
+/**
+ * A steer the provider has not read yet. It waits beside the composer, not in the conversation:
+ * once read, the server places it where the agent read it.
+ */
+export function isUnreadSteerItem(item: {
+  readonly type: string;
+  readonly status: string;
+  readonly inputIntent?: unknown;
+}): boolean {
+  return (
+    item.type === "user_message" &&
+    item.status === "pending" &&
+    (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer")
+  );
+}
+
+export interface UnreadSteer {
+  readonly messageId: Message["id"];
+  readonly text: string;
+  readonly attachments: ReadonlyArray<ChatAttachment>;
+  readonly message?: Message;
+}
+
+/** Unread steers in send order. */
+export function getUnreadSteers(
+  projection: Pick<Projection, "visibleTurnItems" | "messages">,
+): ReadonlyArray<UnreadSteer> {
+  return projection.visibleTurnItems.flatMap(({ item }) => {
+    if (item.type !== "user_message" || !isUnreadSteerItem(item)) return [];
+    const message = projection.messages.find((candidate) => candidate.id === item.messageId);
+    return [
+      {
+        messageId: item.messageId,
+        // A guest's steer shows the guest's words, as a queued guest message does.
+        text: message?.context?.guest?.text ?? message?.text ?? item.text,
+        attachments: message?.attachments ?? item.attachments ?? [],
+        ...(message ? { message } : {}),
+      },
+    ];
+  });
+}
+
 export function resolveActiveThreadRun(projection: Pick<Projection, "runs">): Run | null {
   return projection.runs.findLast((run) => ACTIVE_RUN_STATUSES.has(run.status)) ?? null;
 }
