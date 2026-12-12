@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- fork notification-inbox tests predate this rule; rewriting them without mocks is separate work */
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import type * as Electron from "electron";
