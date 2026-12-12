@@ -5,6 +5,7 @@ import {
   type OrchestrationV2ProviderCapabilities,
 } from "@t3tools/contracts";
 import { copySorted } from "@t3tools/shared/Array";
+import * as DateTime from "effect/DateTime";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -50,18 +51,38 @@ export interface ThreadQueueWorkflowState {
 }
 
 /**
- * A steer the provider has not read yet. It waits beside the composer, not in the conversation:
- * once read, the server places it where the agent read it.
+ * A steer its provider has not read. Dispatch records it completed at its own start before the
+ * provider reports it pending, so that record counts as unread while its run is active; a provider
+ * that never reports reads keeps its steer waiting until the run ends.
  */
-export function isUnreadSteerItem(item: {
-  readonly type: string;
-  readonly status: string;
-  readonly inputIntent?: unknown;
-}): boolean {
+export function isUnreadSteerItem(
+  item: {
+    readonly type: string;
+    readonly status: string;
+    readonly inputIntent?: unknown;
+    readonly messageId?: string;
+    readonly runId: string | null;
+    readonly startedAt: DateTime.Utc | null;
+    readonly completedAt: DateTime.Utc | null;
+  },
+  activeRunId: string | null,
+): boolean {
+  if (
+    item.type !== "user_message" ||
+    (item.inputIntent !== "steer" && item.inputIntent !== "promoted_queued_to_steer")
+  ) {
+    return false;
+  }
+  if (item.status === "pending") return true;
   return (
-    item.type === "user_message" &&
-    item.status === "pending" &&
-    (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer")
+    item.status === "completed" &&
+    item.runId !== null &&
+    item.runId === activeRunId &&
+    // A reply to an agent's request is recorded as a steer that no provider reports reading.
+    !item.messageId?.startsWith("async-answer:") &&
+    item.startedAt !== null &&
+    item.completedAt !== null &&
+    DateTime.toEpochMillis(item.completedAt) <= DateTime.toEpochMillis(item.startedAt)
   );
 }
 
@@ -74,10 +95,11 @@ export interface UnreadSteer {
 
 /** Unread steers in send order. */
 export function getUnreadSteers(
-  projection: Pick<Projection, "visibleTurnItems" | "messages">,
+  projection: Pick<Projection, "visibleTurnItems" | "messages" | "runs">,
 ): ReadonlyArray<UnreadSteer> {
+  const activeRunId = resolveActiveThreadRun(projection)?.id ?? null;
   return projection.visibleTurnItems.flatMap(({ item }) => {
-    if (item.type !== "user_message" || !isUnreadSteerItem(item)) return [];
+    if (item.type !== "user_message" || !isUnreadSteerItem(item, activeRunId)) return [];
     const message = projection.messages.find((candidate) => candidate.id === item.messageId);
     return [
       {

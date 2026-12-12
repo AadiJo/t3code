@@ -2,6 +2,7 @@ import { useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
+  sameUnreadSteers,
   type TimelineEntriesInput,
   type TimelineEntriesProjection,
   type TimelineEntry,
@@ -29,7 +30,8 @@ function sameInput(left: TimelineEntriesInput, right: TimelineEntriesInput): boo
     sameOptionalMap(left.attachmentUrlById, right.attachmentUrlById) &&
     left.attempts === right.attempts &&
     left.nodes === right.nodes &&
-    left.plans === right.plans
+    left.plans === right.plans &&
+    sameUnreadSteers(left.unreadSteers, right.unreadSteers)
   );
 }
 

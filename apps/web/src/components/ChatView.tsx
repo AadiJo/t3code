@@ -135,6 +135,7 @@ import {
 import {
   getUnreadSteers,
   getUserQueuedThreadRuns,
+  resolveActiveThreadRun,
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@t3tools/client-runtime/state/thread-workflows";
@@ -1900,6 +1901,10 @@ export default function ChatView(props: ChatViewProps) {
   );
   const timelineEntriesInput = {
     optimisticMessages: optimisticUserMessages,
+    // Unread steers wait beside the composer (UnreadSteers) instead of in the timeline.
+    unreadSteers: {
+      activeRunId: serverProjection ? (resolveActiveThreadRun(serverProjection)?.id ?? null) : null,
+    },
     anchoredMessages: anchoredTimelineMessages,
     attachmentUrlById: timelineAttachmentUrlById,
     ...(serverProjection === null
