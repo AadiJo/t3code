@@ -35,6 +35,7 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   Clock3Icon,
+  LinkIcon,
   MessagesSquareIcon,
   PencilIcon,
   XIcon,
@@ -61,6 +62,8 @@ import { m } from "../../i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
+import { MessageCopyButton } from "./MessageCopyButton";
+import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { GuestMessageName } from "./guestMessageStyle";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
@@ -577,6 +580,26 @@ export function unconfirmedSteers(
   );
 }
 
+/** The copy controls a sent message has, shown on hover. A steer cannot be edited once sent. */
+function UnreadSteerCopyActions({ text }: { readonly text: string }) {
+  const gt = useGT();
+  if (!text) return null;
+  const promptLink = promptLinkFor(text);
+  return (
+    <span className="flex opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
+      <MessageCopyButton text={text} variant="ghost" />
+      {promptLink !== null ? (
+        <MessageCopyButton
+          text={promptLink}
+          label={gt`Copy prompt link`}
+          icon={LinkIcon}
+          variant="ghost"
+        />
+      ) : null}
+    </span>
+  );
+}
+
 /**
  * Steers the agent has not read yet. They wait at the end of the chat, above queued messages,
  * so new output never pushes them out of view; once read they join the conversation.
@@ -608,6 +631,14 @@ export function UnreadSteers(props: {
       return url && resource ? [[resource.attachmentId, url] as const] : [];
     }),
   );
+  const plainText = (text: string) =>
+    isAttachmentOnlyBootstrapPrompt(text)
+      ? ""
+      : trimMessageText(
+          composerFileLinksToPlainText(
+            replaceComposerContextReferences(text, (reference) => reference.label),
+          ),
+        );
   const items = [
     ...steers.map((steer) => ({
       key: steer.messageId,
@@ -659,22 +690,14 @@ export function UnreadSteers(props: {
               variant="steer"
               environmentId={props.environmentId}
               message={item.message}
-              previewText={
-                isAttachmentOnlyBootstrapPrompt(item.text)
-                  ? ""
-                  : trimMessageText(
-                      composerFileLinksToPlainText(
-                        replaceComposerContextReferences(item.text, (reference) => reference.label),
-                      ),
-                    )
-              }
+              previewText={plainText(item.text)}
               thumbnails={item.thumbnails}
               isEditing={false}
               timestampFormat={props.timestampFormat}
               onOpenThread={props.onOpenThread}
               onImageExpand={props.onImageExpand}
             >
-              {null}
+              <UnreadSteerCopyActions text={plainText(item.text)} />
             </QueuedMessage>
           </li>
         ))}
