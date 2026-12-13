@@ -6089,16 +6089,6 @@
   "48b6684ebd5e0190": "会话的工作树设置完成后可用。",
   "f8abce94738017ae": "无法压缩上下文。",
   "b5c3bd0f05b3cde3": "聊天当前无法接收输入。",
-  "7dddb97029a4e9f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " steer waiting"],
-        "other": [["count"], " steers waiting"]
-      }
-    ]
-  ],
   "a4207f6bc2774754": [
     [
       "count",
