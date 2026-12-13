@@ -6655,16 +6655,6 @@
   "48b6684ebd5e0190": "Tillgängligt när trådens worktree har konfigurerats.",
   "f8abce94738017ae": "Det gick inte att komprimera kontexten.",
   "b5c3bd0f05b3cde3": "Chatten kan inte ta emot inmatning just nu.",
-  "7dddb97029a4e9f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " steer waiting"],
-        "other": [["count"], " steers waiting"]
-      }
-    ]
-  ],
   "a4207f6bc2774754": [
     [
       "count",

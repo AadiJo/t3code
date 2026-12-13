@@ -65,7 +65,8 @@ import { AssistantCitationChip } from "./AssistantCitationChip";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { GuestMessageName } from "./guestMessageStyle";
-import { TimelineRowTimestamp } from "./TimelineRowParts";
+import { MESSAGE_HEADING_LEVEL, TimelineRowTimestamp } from "./TimelineRowParts";
+import ChatMarkdown from "../ChatMarkdown";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 
@@ -562,6 +563,9 @@ export function QueuedRunsControl({
 
 type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
 
+// The same markdown a sent user message renders with.
+const USER_MESSAGE_MARKDOWN = { userMessage: true, leadingWhitespace: true } as const;
+
 type OptimisticMessage = Pick<ChatMessage, "id" | "inputIntent" | "text" | "attachments">;
 
 /** Steers sent while the server has not recorded them yet. */
@@ -601,8 +605,8 @@ function UnreadSteerCopyActions({ text }: { readonly text: string }) {
 }
 
 /**
- * Steers the agent has not read yet. They wait at the end of the chat, above queued messages,
- * so new output never pushes them out of view; once read they join the conversation.
+ * Steers the agent has not read yet. They stay fixed above the composer while new output fills in
+ * above them; once read they join the conversation where the agent read them.
  */
 export function UnreadSteers(props: {
   readonly environmentId: EnvironmentId;
@@ -792,15 +796,17 @@ function QueuedMessage(props: {
       {/* Dashed and unfilled: a turn not sent yet. Filled but dimmed: a steer sent, not yet read. */}
       <div
         className={cn(
-          "flex min-w-0 max-w-[80%] flex-col rounded-2xl text-sm",
+          "flex min-w-0 max-w-[80%] flex-col rounded-2xl",
+          props.variant !== "steer" && "text-sm",
+          // Matches a sent message's bubble; only the fade says the agent has not read it yet.
           props.variant === "steer"
-            ? "bg-message text-message-foreground opacity-75"
+            ? "relative bg-message p-3 text-message-foreground opacity-75"
             : props.isEditing
               ? "border border-dashed border-primary/60 text-foreground"
               : attribution === "guest"
                 ? "border border-dashed border-guest/50 text-muted-foreground"
                 : "border border-dashed border-muted-foreground/40 text-muted-foreground",
-          fold === null && "px-3 py-2",
+          fold === null && props.variant !== "steer" && "px-3 py-2",
           fold !== null && expanded && "w-full",
         )}
       >
@@ -850,7 +856,20 @@ function QueuedMessage(props: {
               </span>
             ) : null}
             {/* In full, like a sent turn: a queued message is read before it is sent. */}
-            {props.previewText ? <QueuedMessageText text={props.previewText} /> : null}
+            {!props.previewText ? null : props.variant === "steer" ? (
+              <ChatMarkdown
+                text={props.previewText}
+                cwd={undefined}
+                environmentId={props.environmentId}
+                className="text-message-foreground user-message-markdown"
+                lineBreaks
+                parseRawHtml={false}
+                extensions={USER_MESSAGE_MARKDOWN}
+                headingLevelOffset={MESSAGE_HEADING_LEVEL}
+              />
+            ) : (
+              <QueuedMessageText text={props.previewText} />
+            )}
           </div>
         ) : null}
       </div>

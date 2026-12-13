@@ -6763,16 +6763,6 @@
   "48b6684ebd5e0190": "Disponible une fois le worktree du fil configuré.",
   "f8abce94738017ae": "Échec du compactage du contexte.",
   "b5c3bd0f05b3cde3": "La discussion n’est pas prête à recevoir une saisie pour le moment.",
-  "7dddb97029a4e9f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " steer waiting"],
-        "other": [["count"], " steers waiting"]
-      }
-    ]
-  ],
   "a4207f6bc2774754": [
     [
       "count",

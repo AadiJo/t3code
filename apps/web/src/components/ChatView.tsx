@@ -3784,15 +3784,6 @@ export default function ChatView(props: ChatViewProps) {
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
-      unreadSteerCount === 0
-        ? null
-        : gt`${plural(
-            { count: unreadSteerCount },
-            {
-              one: gtPart`${{ count: unreadSteerCount }} steer waiting`,
-              other: gtPart`${{ count: unreadSteerCount }} steers waiting`,
-            },
-          )}`,
       queuedRunCount === 0
         ? null
         : gt`${plural(
@@ -3806,13 +3797,12 @@ export default function ChatView(props: ChatViewProps) {
       .filter((part) => part !== null)
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
-  // its lifecycle status, guest messages awaiting you, your unread steers, then your queued messages.
+  // its lifecycle status, guest messages awaiting you, then your queued messages.
   const timelineFooter =
     pendingHandoff === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
-    unreadSteerCount === 0 &&
     !hasQueuedTurns &&
     missingWorkspace === null ? null : (
       <>
@@ -3833,16 +3823,6 @@ export default function ChatView(props: ChatViewProps) {
             threadRef={scopeThreadRef(activeThread.environmentId, activeThread.id)}
             onImageExpand={onExpandTimelineImageStable}
             onFileOpen={openFileAttachmentStable}
-          />
-        ) : null}
-        {unreadSteerCount > 0 && isServerThread && activeThread ? (
-          <UnreadSteers
-            environmentId={activeThread.environmentId}
-            threadId={activeThread.id}
-            optimisticMessages={optimisticUserMessages}
-            timestampFormat={timestampFormat}
-            onOpenThread={onOpenRelatedThreadStable}
-            onImageExpand={onExpandDraftImage}
           />
         ) : null}
         {hasQueuedTurns ? queuedRunsControl : null}
@@ -4320,6 +4300,17 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {/* Fixed above the composer, so new output fills in above an unread steer. */}
+                    {unreadSteerCount > 0 && isServerThread && activeThread ? (
+                      <UnreadSteers
+                        environmentId={activeThread.environmentId}
+                        threadId={activeThread.id}
+                        optimisticMessages={optimisticUserMessages}
+                        timestampFormat={timestampFormat}
+                        onOpenThread={onOpenRelatedThreadStable}
+                        onImageExpand={onExpandDraftImage}
+                      />
+                    ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
