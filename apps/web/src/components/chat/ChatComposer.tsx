@@ -4944,7 +4944,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     sendDisabledReason={primaryActionSendDisabledReason}
                     isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}
                     isPreparingWorktree={isPreparingWorktree}
-                    hasSendableContent={hasMessageToSend || voiceInputActive}
+                    // A send in flight keeps its arrow lit until Stop can replace it, instead of
+                    // dimming for the moment the cleared composer has nothing to send.
+                    hasSendableContent={
+                      hasMessageToSend ||
+                      voiceInputActive ||
+                      (isSendBusy && !sendBusyShown && !canInterrupt)
+                    }
                     canResume={showResumeAction}
                     preserveComposerFocusOnPointerDown={isMobileViewport}
                     isEditingQueuedMessage={isEditingQueuedMessage}
