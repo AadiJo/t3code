@@ -540,6 +540,19 @@ export type TimelineLatestRun = Pick<
 const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 
 /**
+ * Keeps steers the agent has not read below the live status rows (Thinking, Working) that are
+ * added after the entries, so a waiting steer is always the last row.
+ */
+function keepWaitingSteersLast(rows: MessagesTimelineRow[]): MessagesTimelineRow[] {
+  const waiting: MessagesTimelineRow[] = [];
+  const others: MessagesTimelineRow[] = [];
+  for (const row of rows) {
+    (row.kind === "message" && row.message.unreadSteer === true ? waiting : others).push(row);
+  }
+  return waiting.length === 0 ? rows : [...others, ...waiting];
+}
+
+/**
  * Whether the newest row, past the turn's live status rows, is a message the user just sent.
  * Only that glides into view: a glide still running when the turn ends stops the list from
  * holding the end, so agent output follows instantly.
@@ -2762,8 +2775,10 @@ export function deriveMessagesTimelineRows(
     }
   }
 
-  const result = attachTrailingToolGroupsToAssistant(
-    attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
+  const result = keepWaitingSteersLast(
+    attachTrailingToolGroupsToAssistant(
+      attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
+    ),
   );
   return result.map((row, index) => {
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {

@@ -647,6 +647,43 @@ describe("deriveMessagesTimelineRows", () => {
     expect(rows.at(-1)).toMatchObject({ kind: "thinking" });
   });
 
+  it("keeps a steer the agent has not read below the live Thinking row", () => {
+    const message = (id: string, text: string, unreadSteer?: true) => ({
+      id: `${id}-entry`,
+      kind: "message" as const,
+      createdAt: "2026-01-01T00:00:00Z",
+      message: {
+        id: id as never,
+        role: "user" as const,
+        text,
+        runId: "turn-1" as never,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        streaming: false,
+        ...(unreadSteer ? { inputIntent: "steer" as const, unreadSteer } : {}),
+      },
+    });
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: [
+        message("user", "Take over the queue"),
+        message("steer", "Only merge perf PRs", true),
+      ],
+      latestRun: {
+        runId: "turn-1" as never,
+        status: "running",
+        startedAt: "2026-01-01T00:00:00Z",
+        completedAt: null,
+      },
+      isWorking: true,
+      activeTurnStartedAt: "2026-01-01T00:00:00Z",
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+
+    expect(rows.some((row) => row.kind === "thinking")).toBe(true);
+    expect(rows.at(-1)?.id).toBe("steer-entry");
+  });
+
   it("does not show Thinking once the provider turn has ended or its reply is streaming", () => {
     const input = {
       timelineEntries: [
