@@ -109,6 +109,7 @@ import {
   timelineTurnFoldRunIdsByEntryId,
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
+  timelineEndsWithSentMessage,
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
@@ -218,7 +219,7 @@ function TimelineListFooter({
           <div className="pointer-events-none absolute inset-x-0 top-0">{status}</div>
         )}
         <div aria-hidden style={{ height: composerInset }} />
-        <div aria-hidden className="h-3 sm:h-4" />
+        <div aria-hidden className="h-2" />
       </div>
     </div>
   );
@@ -1787,7 +1788,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 !liveFollowEnabled ||
                 fullscreenAppRowId !== null
                   ? false
-                  : isWorking && !syncing && !prefersReducedMotion && settlingListIdentity === null
+                  : isWorking &&
+                      timelineEndsWithSentMessage(rows) &&
+                      !syncing &&
+                      !prefersReducedMotion &&
+                      settlingListIdentity === null
                     ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
                     : TIMELINE_MAINTAIN_SCROLL_AT_END
               }
