@@ -1484,10 +1484,13 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const optimisticAttachments = optimisticMessageAttachments(composerAttachmentsSnapshot);
+    const steersActiveRun =
+      !shouldQueueBehindActiveRun && phase === "running" && dispatchMode === "steer";
     if (!shouldQueueBehindActiveRun) {
       anchorNewTurn(
         scopedThreadKey(scopeThreadRef(activeThread.environmentId, threadIdForSend)),
         messageIdForSend,
+        steersActiveRun,
       );
     }
     const optimisticMessage: ChatMessage = {
@@ -1502,7 +1505,7 @@ export function useComposerSend(input: ComposerSendInput) {
       streaming: false,
       ...(shouldQueueBehindActiveRun
         ? { inputIntent: "queued_turn" as const }
-        : phase === "running" && dispatchMode === "steer"
+        : steersActiveRun
           ? { inputIntent: "steer" as const }
           : {}),
     };
