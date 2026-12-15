@@ -525,8 +525,16 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     timelineLiveFollowEnabled,
   ]);
 
-  /** Arms the anchor for a message the user just sent, before its run exists. */
-  const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
+  /**
+   * Arms the anchor for a message the user just sent, before its run exists. A steer joins the
+   * running turn instead: it glides to the followed end, since its anchor would be released at
+   * once with an instant jump.
+   */
+  const anchorNewTurn = (threadKey: string, messageId: MessageId, steer = false) => {
+    if (steer) {
+      if (readFollow().mode !== "following") scrollToEndStable(true);
+      return;
+    }
     followStore.dispatch(visit, { type: "followEnd" });
     visitScroll().showScrollDebouncer.cancel();
     setShowScrollToBottom(false);
