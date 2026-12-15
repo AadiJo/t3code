@@ -316,6 +316,7 @@ import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
+import { useDelayedStatus } from "../../hooks/useDelayedStatus";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
@@ -776,6 +777,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canMoveEditingQueuedMessageToStash,
     onMoveEditingQueuedMessageToStash,
   } = props;
+  // The server takes up most sends within a moment. Showing busy only after that keeps the send
+  // button and model picker from blinking; handlers still read isSendBusy, so nothing sends twice.
+  const sendBusyShown = useDelayedStatus("send", isSendBusy ? true : null, 300) !== null;
   const {
     activePendingProgress: incomingPendingProgress,
     activePendingResolvedAnswers,
@@ -3181,7 +3185,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onOpenProviderSetup={onOpenProviderSetup}
         onAddProvider={canAddProvider ? openAddProvider : undefined}
         providerCatalogPending={providerCatalogPending}
-        isSendBusy={isSendBusy}
+        isSendBusy={sendBusyShown}
         multipleModelsEnabled={routeKind === "draft" && supportsMultipleModels}
         multipleModelSelections={multipleModelSelections}
         onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
@@ -4620,7 +4624,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64"
                     disabled={collapsedComposerPrimaryActionDisabled}
                     aria-label={collapsedComposerPrimaryActionLabel}
-                    aria-busy={composerSendHeld || isSendBusy || undefined}
+                    aria-busy={composerSendHeld || sendBusyShown || undefined}
                     onPointerDown={(event) => event.preventDefault()}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -4630,7 +4634,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       else submitComposer();
                     }}
                   >
-                    {composerSendHeld || isSendBusy ? (
+                    {composerSendHeld || sendBusyShown ? (
                       <Spinner size="sm" aria-hidden="true" />
                     ) : showResumeAction ? (
                       <PlayIcon className="size-4 fill-current" aria-hidden="true" />
@@ -4868,7 +4872,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       pendingAction={pendingPrimaryAction}
                       isRunning={false}
                       canInterrupt={false}
-                      isSendBusy={isSendBusy}
+                      isSendBusy={sendBusyShown}
                       sendDisabledReason={primaryActionSendDisabledReason}
                       isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}
                       isPreparingWorktree={false}
@@ -4935,7 +4939,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     alternateShortcutLabel={alternateSendShortcutLabel}
                     stopShortcutLabel={stopShortcutLabel}
                     voiceInputActive={voiceInputActive}
-                    isSendBusy={isSendBusy}
+                    isSendBusy={sendBusyShown}
                     isSendHeld={composerSendHeld}
                     sendDisabledReason={primaryActionSendDisabledReason}
                     isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}

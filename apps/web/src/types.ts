@@ -89,6 +89,8 @@ export interface ChatMessage {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly inputIntent?: OrchestrationV2UserMessageInputIntent | undefined;
+  /** A steer the agent has not read yet; the timeline keeps it last and dimmed. */
+  readonly unreadSteer?: boolean;
 }
 
 export interface ProposedPlan {

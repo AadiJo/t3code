@@ -539,6 +539,20 @@ export type TimelineLatestRun = Pick<
 
 const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 
+/**
+ * Whether the newest row, past the turn's live status rows, is a message the user just sent.
+ * Only that glides into view: a glide still running when the turn ends stops the list from
+ * holding the end, so agent output follows instantly.
+ */
+export function timelineEndsWithSentMessage(rows: ReadonlyArray<MessagesTimelineRow>): boolean {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!;
+    if (row.id === LIVE_ACTIVITY_ROW_ID || row.kind === "working") continue;
+    return row.kind === "message" && row.message.role === "user";
+  }
+  return false;
+}
+
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly continuesWorkLog?: boolean;
   readonly historyEndOrdinal?: number | undefined;

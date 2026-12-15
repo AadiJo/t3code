@@ -86,33 +86,6 @@ export function isUnreadSteerItem(
   );
 }
 
-export interface UnreadSteer {
-  readonly messageId: Message["id"];
-  readonly text: string;
-  readonly attachments: ReadonlyArray<ChatAttachment>;
-  readonly message?: Message;
-}
-
-/** Unread steers in send order. */
-export function getUnreadSteers(
-  projection: Pick<Projection, "visibleTurnItems" | "messages" | "runs">,
-): ReadonlyArray<UnreadSteer> {
-  const activeRunId = resolveActiveThreadRun(projection)?.id ?? null;
-  return projection.visibleTurnItems.flatMap(({ item }) => {
-    if (item.type !== "user_message" || !isUnreadSteerItem(item, activeRunId)) return [];
-    const message = projection.messages.find((candidate) => candidate.id === item.messageId);
-    return [
-      {
-        messageId: item.messageId,
-        // A guest's steer shows the guest's words, as a queued guest message does.
-        text: message?.context?.guest?.text ?? message?.text ?? item.text,
-        attachments: message?.attachments ?? item.attachments ?? [],
-        ...(message ? { message } : {}),
-      },
-    ];
-  });
-}
-
 export function resolveActiveThreadRun(projection: Pick<Projection, "runs">): Run | null {
   return projection.runs.findLast((run) => ACTIVE_RUN_STATUSES.has(run.status)) ?? null;
 }

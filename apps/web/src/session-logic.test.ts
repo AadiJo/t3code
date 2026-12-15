@@ -32,6 +32,8 @@ import {
   derivePhase,
   isLatestRunSettled,
   selectMessageImageResources,
+  type TimelineEntriesInput,
+  type TimelineEntriesProjection,
   type TimelineEntry,
   workEntryDisplayIndicatesToolFailure,
   workEntryIndicatesToolSuccess,
@@ -681,60 +683,74 @@ describe("V2 session presentation", () => {
           optimisticMessages: [],
         }),
       ).toHaveLength(inputIntent === "queued_turn" ? 0 : 1);
-      // A view with its own unread-steer area keeps them out until the agent reads them.
-      expect(
-        deriveTimelineEntriesFromVisibleTurnItems({
-          visibleTurnItems: [
-            {
-              position: 0,
-              visibility: "local",
-              sourceThreadId: projection.thread.id,
-              sourceItemId: dispatchedItem.id,
-              item: { ...dispatchedItem, inputIntent, status: "pending" },
-            },
-          ],
-          optimisticMessages: [],
-          unreadSteers: { activeRunId: runId },
-        }),
-      ).toHaveLength(inputIntent === "turn_start" ? 1 : 0);
     }
+    // A live view keeps an unread steer as the last row, dimmed, so output fills in above it.
     // Dispatch records a steer completed at its own start before the provider reports it pending;
-    // that record must not flash into the timeline while its run is active.
+    // that record counts as unread too, or the steer would bounce between positions.
     const steerAt = (input: {
-      readonly completedAt: DateTime.Utc;
+      readonly status?: "pending" | "completed";
+      readonly completedAt?: DateTime.Utc;
       readonly activeRunId: RunId | null;
       readonly messageId?: MessageId;
-    }) =>
-      deriveTimelineEntriesFromVisibleTurnItems({
-        visibleTurnItems: [
-          {
-            position: 0,
-            visibility: "local",
-            sourceThreadId: projection.thread.id,
-            sourceItemId: dispatchedItem.id,
-            item: {
-              ...dispatchedItem,
-              inputIntent: "steer",
-              status: "completed",
-              completedAt: input.completedAt,
-              messageId: input.messageId ?? messageId,
-            },
+      readonly afterEarlierDerive?: boolean;
+    }) => {
+      const visibleTurnItems = [
+        {
+          position: 0,
+          visibility: "local",
+          sourceThreadId: projection.thread.id,
+          sourceItemId: dispatchedItem.id,
+          item: {
+            ...dispatchedItem,
+            inputIntent: "steer",
+            status: input.status ?? "completed",
+            completedAt: input.completedAt ?? now,
+            messageId: input.messageId ?? messageId,
           },
-        ],
-        optimisticMessages: [],
-        unreadSteers: { activeRunId: input.activeRunId },
-      }).length;
+        },
+        {
+          position: 1,
+          visibility: "local",
+          sourceThreadId: projection.thread.id,
+          sourceItemId: TurnItemId.make("item-after-steer"),
+          item: {
+            ...dispatchedItem,
+            id: TurnItemId.make("item-after-steer"),
+            ordinal: 201,
+            type: "assistant_message",
+            messageId: MessageId.make("message-after-steer"),
+            streaming: false,
+          },
+        },
+      ] satisfies TimelineEntriesInput["visibleTurnItems"];
+      const derive = (items: typeof visibleTurnItems, previous: TimelineEntriesProjection | null) =>
+        deriveTimelineEntriesFromVisibleTurnItemsWithState(
+          {
+            visibleTurnItems: items,
+            optimisticMessages: [],
+            unreadSteers: { activeRunId: input.activeRunId },
+          },
+          previous,
+        );
+      // Output arriving after the steer goes through the incremental append path.
+      const { entries } = derive(
+        visibleTurnItems,
+        input.afterEarlierDerive ? derive(visibleTurnItems.slice(0, 1), null) : null,
+      );
+      const last = entries.at(-1);
+      return last?.kind === "message" && last.message.unreadSteer === true
+        ? "waiting at end"
+        : "in place";
+    };
     const readAt = DateTime.add(now, { seconds: 5 });
-    expect(steerAt({ completedAt: now, activeRunId: runId })).toBe(0);
-    expect(steerAt({ completedAt: readAt, activeRunId: runId })).toBe(1);
-    expect(steerAt({ completedAt: now, activeRunId: null })).toBe(1);
+    expect(steerAt({ status: "pending", activeRunId: runId })).toBe("waiting at end");
+    expect(steerAt({ activeRunId: runId })).toBe("waiting at end");
+    expect(steerAt({ activeRunId: runId, afterEarlierDerive: true })).toBe("waiting at end");
+    expect(steerAt({ completedAt: readAt, activeRunId: runId })).toBe("in place");
+    expect(steerAt({ activeRunId: null })).toBe("in place");
     expect(
-      steerAt({
-        completedAt: now,
-        activeRunId: runId,
-        messageId: MessageId.make("async-answer:request-1"),
-      }),
-    ).toBe(1);
+      steerAt({ activeRunId: runId, messageId: MessageId.make("async-answer:request-1") }),
+    ).toBe("in place");
     const promotedEntries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [
         {

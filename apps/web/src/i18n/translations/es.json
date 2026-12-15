@@ -10603,18 +10603,6 @@
       }
     ]
   ],
-  "ca2db7ea33084b9a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " steer waiting to be read"],
-        "other": [["count"], " steers waiting to be read"]
-      }
-    ]
-  ],
-  "2f61fd8d7d7dc60d": "Esperando a que el agente lea esto. Lee las redirecciones entre pasos, cuando termina un comando en ejecución.",
-  "5661986afecc9e5e": "Redirección · esperando a que se lea",
   "5d10a3131a8d5949": "Automatización",
   "5582011065039481": "Agente",
   "d506b798402041ab": "Enviar ahora",
@@ -11221,8 +11209,10 @@
   "a15d535be88d2ed9": "La instantánea es demasiado grande para copiarla.",
   "dfcaa7a8efd41b6e": "Tú",
   "62ded9fcbceb5b7b": [["name"], " (invitado)"],
+  "2f61fd8d7d7dc60d": "Esperando a que el agente lea esto. Lee las redirecciones entre pasos, cuando termina un comando en ejecución.",
   "90005ecaf617a07c": "Se puso en cola y luego se promovió para redirigir el turno activo",
   "ad7ed8b0d622f0f2": "Redirigió el turno activo",
+  "5661986afecc9e5e": "Redirección · esperando a que se lea",
   "7aed2deab99c1f43": "Redirección",
   "6e597eeb80483dda": "Editar desde aquí",
   "5b30ae788fdc4fd0": "Enviando…",

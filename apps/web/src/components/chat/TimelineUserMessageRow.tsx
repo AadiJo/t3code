@@ -427,7 +427,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
       row.message.inputIntent === "promoted_queued_to_steer" ? (
         <UserMessageIntentMarker
           intent={row.message.inputIntent}
-          unread={row.projectedItem?.item.status === "pending"}
+          unread={row.message.unreadSteer === true || row.projectedItem?.item.status === "pending"}
         />
       ) : null}
       <div
@@ -1051,7 +1051,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       !row.continuesSteer ? (
         <UserMessageIntentMarker
           intent={row.message.inputIntent}
-          unread={row.projectedItem?.item.status === "pending"}
+          unread={row.message.unreadSteer === true || row.projectedItem?.item.status === "pending"}
         />
       ) : null}
       {mediaAboveText ? (
@@ -1086,6 +1086,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           (mediaAboveText || filesAboveText || row.groupedWithPrevious) && "rounded-tr-md",
           row.groupedWithNext && "rounded-br-md",
           BUBBLE_CHIP_CLASS_NAME,
+          // Dimmed until the agent reads it, like a queued message.
+          "transition-opacity duration-300",
+          row.message.unreadSteer === true && "opacity-75",
           userMessage.attribution === "guest"
             ? guestBubbleClassName(false)
             : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
