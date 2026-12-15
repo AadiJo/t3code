@@ -162,7 +162,7 @@ function StopGenerationButton({
       render={
         <button
           type="button"
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md bg-transparent text-muted-foreground/70 transition-[background-color,color,scale] duration-150 ease-out hover:bg-sidebar-row-hover hover:text-foreground active:scale-[0.97] active:bg-accent disabled:cursor-default disabled:opacity-64 disabled:hover:bg-transparent sm:size-7 [&_svg]:pointer-events-none"
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md bg-transparent text-secondary-label transition-[background-color,color,scale] duration-150 ease-out hover:bg-sidebar-row-hover hover:text-foreground active:scale-[0.97] active:bg-accent disabled:cursor-default disabled:opacity-64 disabled:hover:bg-transparent sm:size-7 [&_svg]:pointer-events-none"
           onPointerDown={preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
           disabled={!canOperateThread || isStopDisabled}
           onClick={() => {
