@@ -133,7 +133,6 @@ import {
   workflowOpeningParentThreadId,
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
-  getUnreadSteers,
   getUserQueuedThreadRuns,
   resolveActiveThreadRun,
   threadCanSteer,
@@ -399,12 +398,7 @@ import {
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
-import {
-  QueuedRunsControl,
-  type QueuedRunsControlHandle,
-  unconfirmedSteers,
-  UnreadSteers,
-} from "./chat/QueuedRunsControl";
+import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
@@ -1901,7 +1895,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const timelineEntriesInput = {
     optimisticMessages: optimisticUserMessages,
-    // Unread steers wait beside the composer (UnreadSteers) instead of in the timeline.
+    // Unread steers stay the last rows of the timeline until the agent reads them.
     unreadSteers: {
       activeRunId: serverProjection ? (resolveActiveThreadRun(serverProjection)?.id ?? null) : null,
     },
@@ -3769,9 +3763,6 @@ export default function ChatView(props: ChatViewProps) {
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
   const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
-  const unreadSteerCount =
-    (serverProjection ? getUnreadSteers(serverProjection).length : 0) +
-    unconfirmedSteers(serverProjection, optimisticUserMessages).length;
   // The queue control is mounted for every server thread but joins the footer only while it shows
   // something, by its own rule: an optimistic message stops counting once the server has it.
   const hasQueuedTurns =
@@ -4300,17 +4291,6 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
-                    {/* Fixed above the composer, so new output fills in above an unread steer. */}
-                    {unreadSteerCount > 0 && isServerThread && activeThread ? (
-                      <UnreadSteers
-                        environmentId={activeThread.environmentId}
-                        threadId={activeThread.id}
-                        optimisticMessages={optimisticUserMessages}
-                        timestampFormat={timestampFormat}
-                        onOpenThread={onOpenRelatedThreadStable}
-                        onImageExpand={onExpandDraftImage}
-                      />
-                    ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

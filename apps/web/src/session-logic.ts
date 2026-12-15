@@ -583,8 +583,8 @@ export interface TimelineEntriesInput {
   readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
   readonly resolve?: MessageResolver;
   /**
-   * Set by a view that shows unread steers beside its composer: they stay out of the timeline
-   * until the agent reads them. Views without that area leave it unset and show steers inline.
+   * Set by a live view: unread steers become the last rows until the agent reads them, so output
+   * fills in above them. The read point is the end, so a steer keeps its row when read.
    */
   readonly unreadSteers?: { readonly activeRunId: string | null };
 }
@@ -599,6 +599,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
 ): TimelineEntry[] {
   const committedMessageIds = new Set<string>();
   const entries: TimelineEntry[] = [];
+  const waitingSteers: TimelineEntry[] = [];
   const attemptByRootNodeId = new Map(
     (input.attempts ?? []).map((attempt) => [attempt.rootNodeId, attempt] as const),
   );
@@ -641,15 +642,6 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       item.status === "pending"
     )
       continue;
-    // An unread steer waits beside the composer; counting it committed keeps its optimistic copy out.
-    if (
-      input.unreadSteers !== undefined &&
-      item.type === "user_message" &&
-      isUnreadSteerItem(item, input.unreadSteers.activeRunId)
-    ) {
-      committedMessageIds.add(item.messageId);
-      continue;
-    }
     if (
       item.type === "user_message" &&
       foldedAnswerRunIdByMessageId.get(item.messageId) === item.runId
@@ -710,11 +702,13 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         ...(item.type === "user_message" ? { inputIntent: item.inputIntent } : {}),
       };
       committedMessageIds.add(message.id);
-      entries.push({
+      const unreadSteer =
+        input.unreadSteers !== undefined && isUnreadSteerItem(item, input.unreadSteers.activeRunId);
+      (unreadSteer ? waitingSteers : entries).push({
         id: message.id,
         kind: "message",
         createdAt,
-        message,
+        message: unreadSteer ? { ...message, unreadSteer } : message,
         projectedItem: row,
         ...attemptMetadata,
       });
@@ -834,19 +828,19 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       entries.splice(insertionIndex, 0, entry);
     }
   }
+  entries.push(...waitingSteers);
 
   for (const message of input.optimisticMessages) {
-    if (
-      message.inputIntent !== "queued_turn" &&
-      (input.unreadSteers === undefined || message.inputIntent !== "steer") &&
-      !retainedMessageIds.has(message.id)
-    ) {
+    if (message.inputIntent !== "queued_turn" && !retainedMessageIds.has(message.id)) {
       retainedMessageIds.add(message.id);
       entries.push({
         id: message.id,
         kind: "message",
         createdAt: message.createdAt,
-        message,
+        message:
+          input.unreadSteers !== undefined && message.inputIntent === "steer"
+            ? { ...message, unreadSteer: true }
+            : message,
       });
     }
   }
@@ -1047,9 +1041,13 @@ function reuseTimelineEntries(
   }
   const appended = input.visibleTurnItems.length > before.visibleTurnItems.length;
   // Keep full projection until committed items interleave and deduplicate anchored/optimistic messages.
+  const lastEntry = previous.entries.at(-1);
   if (
     appended &&
-    (input.optimisticMessages.length > 0 || (input.anchoredMessages?.length ?? 0) > 0)
+    (input.optimisticMessages.length > 0 ||
+      (input.anchoredMessages?.length ?? 0) > 0 ||
+      // New items belong above a waiting steer, not after it.
+      (lastEntry?.kind === "message" && lastEntry.message.unreadSteer === true))
   ) {
     return null;
   }
