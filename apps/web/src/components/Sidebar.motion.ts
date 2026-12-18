@@ -288,14 +288,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           if (kept(node)) continue;
           const index = oldOrder.indexOf(node);
           const delta = ridingDelta(oldOrder, index, kept);
-          // A shelf row, such as the open thread of a collapsed shelf, closes between its
-          // neighbours; riding with the header above carried it over the header below.
-          const below =
-            position.section === "working" ||
-            position.section === "snoozed" ||
-            position.section === "settled"
-              ? followingDelta(oldOrder, index)
-              : undefined;
+          // A row with rows on both sides, such as one just settled or the open thread of a
+          // collapsed shelf, closes between them; fading in place or riding with the row above
+          // painted it over the rows rising from below.
+          const below = followingDelta(oldOrder, index);
           fadeOut(
             node,
             position,
