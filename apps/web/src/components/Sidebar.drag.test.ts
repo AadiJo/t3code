@@ -330,7 +330,7 @@ describe("sidebar drag projection", () => {
     },
   );
 
-  it("uses the canonical settled rank and the destination's slim height", () => {
+  it("leaves every row in place while a thread is dragged over Settled", () => {
     const items = [
       pinnedHeader,
       thread("p", "pinned"),
@@ -345,9 +345,9 @@ describe("sidebar drag projection", () => {
       "a",
       "s2",
     );
-    expect(result.get(sidebarMarkerId("settled-header"))?.y).toBe(-46);
-    expect(result.get("s1")?.y).toBe(-46);
-    expect(result.get("s2")?.y).toBe(-9);
+    for (const id of [sidebarMarkerId("settled-header"), "s1", "s2"]) {
+      expect(result.get(id)?.y ?? 0).toBe(0);
+    }
   });
 
   it.each([["a1", 83]] as const)(

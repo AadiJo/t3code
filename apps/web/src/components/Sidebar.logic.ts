@@ -329,8 +329,9 @@ export function resolveSidebarDropTarget(
   }
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
-  if (section === "working" || section === "snoozed") return null;
-  if (active.kind === "group" && (section !== active.section || section === "settled")) return null;
+  // Settling is a menu action, never a drop: the shelves below Active take no rows.
+  if (section === "working" || section === "snoozed" || section === "settled") return null;
+  if (active.kind === "group" && section !== active.section) return null;
   const pinnedOrder: string[] = [];
   const activeOrder: string[] = [];
   const pinnedRows: string[] = [];
@@ -357,7 +358,7 @@ export function resolveSidebarDropTarget(
   const after = moved[at + block.length];
   const own = active.kind === "group" ? active.group : (active.group ?? null);
   const group =
-    active.kind === "group" || section === "settled" || overIndex === activeIndex
+    active.kind === "group" || overIndex === activeIndex
       ? own
       : before?.kind === "group"
         ? before.group
@@ -423,7 +424,7 @@ export function resolveSidebarDropTarget(
     activeOrder,
     rows: section === "pinned" ? pinnedRows : section === "active" ? activeRows : [],
     group,
-    ...(listsGroup && section !== "settled"
+    ...(listsGroup
       ? {
           bounds: {
             before:

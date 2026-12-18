@@ -8763,6 +8763,14 @@
     },
     "을(를) 다시 연결하세요."
   ],
+  "62e9be336f35c09c": "Could not reconnect",
+  "88b4f7811407058a": [["name"], " is reconnecting."],
+  "3528efb8a4dbc331": [["name"], " is offline."],
+  "79be67c8885af022": "다시 연결",
+  "d525810938b72abe": ["Couldn't start a thread on ", ["name"]],
+  "79f99a8b1164a7ca": "Start the thread once it reconnects.",
+  "80005022d876f62f": "Pick another project",
+  "bfeff9d159a5ed1e": ["Start on ", ["name"]],
   "886648d451e3a22e": "미리 보기는 데스크톱 전용입니다",
   "5941315e5a7107f4": "앱 내 미리 보기를 사용하려면 데스크톱 앱에서 T3 Code를 여세요.",
   "ea57f4b5a0a6b25f": [
@@ -11239,7 +11247,6 @@
   "a6528cf818473317": [["environment"], "에 다시 연결하는 중입니다"],
   "03f60bfa49fac05f": [["environment"], "이(가) 오프라인입니다"],
   "231ebd12f91c2ba1": "지금 다시 시도",
-  "79be67c8885af022": "다시 연결",
   "48ce6c77a1a4c1a7": [["environment"], " 서버를 업데이트할 수 없습니다"],
   "58c3051c49053aca": [["environment"], " 서버 업데이트 중"],
   "4ed36b1c42bbf339": "서버를 업데이트할 수 없습니다",

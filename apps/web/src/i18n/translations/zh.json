@@ -8569,6 +8569,14 @@
     },
     " 以更改其设置。"
   ],
+  "62e9be336f35c09c": "Could not reconnect",
+  "88b4f7811407058a": [["name"], " is reconnecting."],
+  "3528efb8a4dbc331": [["name"], " is offline."],
+  "79be67c8885af022": "重新连接",
+  "d525810938b72abe": ["Couldn't start a thread on ", ["name"]],
+  "79f99a8b1164a7ca": "Start the thread once it reconnects.",
+  "80005022d876f62f": "Pick another project",
+  "bfeff9d159a5ed1e": ["Start on ", ["name"]],
   "886648d451e3a22e": "预览仅在桌面应用中可用",
   "5941315e5a7107f4": "请在桌面应用中打开 T3 Code 以使用内置预览。",
   "ea57f4b5a0a6b25f": [
@@ -11006,7 +11014,6 @@
   "a6528cf818473317": [["environment"], " 正在重新连接"],
   "03f60bfa49fac05f": [["environment"], " 已离线"],
   "231ebd12f91c2ba1": "立即重试",
-  "79be67c8885af022": "重新连接",
   "48ce6c77a1a4c1a7": ["无法更新 ", ["environment"], " 服务器"],
   "58c3051c49053aca": ["正在更新 ", ["environment"], " 服务器"],
   "4ed36b1c42bbf339": "无法更新服务器",
