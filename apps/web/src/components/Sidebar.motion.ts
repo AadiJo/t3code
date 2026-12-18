@@ -94,7 +94,18 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     entering.clear();
     exiting.clear();
   };
-  const fadeOut = (node: HTMLElement, position: RowPosition, travel: number, shift: number) => {
+  /**
+   * Clones a removed row where it was and animates it away. A `fold` gives the travel of the rows
+   * above and below it: its top edge moves with the one and its bottom edge with the other, so it
+   * closes between them and never paints over either.
+   */
+  const fadeOut = (
+    node: HTMLElement,
+    position: RowPosition,
+    travel: number,
+    shift: number,
+    fold?: { readonly above: number; readonly below: number },
+  ) => {
     if (position.height === 0) return;
     const clone = node.cloneNode(true) as HTMLElement;
     for (const element of [clone, ...clone.querySelectorAll("*")]) {
@@ -121,6 +132,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       boxSizing: "border-box",
       contentVisibility: "visible",
       transform: "none",
+      transformOrigin: "top",
       transition: "none",
       pointerEvents: "none",
     });
@@ -128,10 +140,18 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     const entry = entering.get(node);
     const entryProgress = entry ? progress(entry.animation) : 1;
     const animation = clone.animate(
-      [
-        { opacity: entryProgress, transform: "translateY(0px)" },
-        { opacity: 0, transform: `translateY(${travel}px)` },
-      ],
+      fold
+        ? [
+            { opacity: entryProgress, transform: "translateY(0px) scaleY(1)" },
+            {
+              opacity: 0,
+              transform: `translateY(${fold.above}px) scaleY(${Math.max(0, (position.height + fold.below - fold.above) / position.height)})`,
+            },
+          ]
+        : [
+            { opacity: entryProgress, transform: "translateY(0px)" },
+            { opacity: 0, transform: `translateY(${travel}px)` },
+          ],
       motionTiming,
     );
     exiting.set(clone, animation);
@@ -247,6 +267,16 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         }
         return undefined;
       };
+      /** The travel of the first kept row after `index`, as `ridingDelta` measures the one before. */
+      const followingDelta = (order: readonly HTMLElement[], index: number) => {
+        for (let cursor = index + 1; cursor < order.length; cursor++) {
+          const node = order[cursor]!;
+          const delta = movedDelta.get(node);
+          if (delta !== undefined) return delta;
+          if (kept(node)) return remainingOffset(node);
+        }
+        return undefined;
+      };
       if (!shouldAnimate) clearFades();
       else {
         for (const [node, position] of next) {
@@ -256,8 +286,25 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         }
         for (const [node, position] of positions!) {
           if (kept(node)) continue;
-          const delta = ridingDelta(oldOrder, oldOrder.indexOf(node), kept);
-          fadeOut(node, position, delta === undefined ? rowTravel(position.height) : -delta, shift);
+          const index = oldOrder.indexOf(node);
+          const delta = ridingDelta(oldOrder, index, kept);
+          // A shelf row, such as the open thread of a collapsed shelf, closes between its
+          // neighbours; riding with the header above carried it over the header below.
+          const below =
+            position.section === "working" ||
+            position.section === "snoozed" ||
+            position.section === "settled"
+              ? followingDelta(oldOrder, index)
+              : undefined;
+          fadeOut(
+            node,
+            position,
+            delta === undefined ? rowTravel(position.height) : -delta,
+            shift,
+            delta !== undefined && below !== undefined
+              ? { above: -delta, below: -below }
+              : undefined,
+          );
         }
         // The clones above read these animations, so they stop only now.
         for (const node of crossed) {
