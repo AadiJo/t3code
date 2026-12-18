@@ -2900,6 +2900,15 @@ code {
   outline-offset: -2px;
 }
 
+/* Picking up a sidebar row opens section labels above it, and dnd-kit scrolls the list by their
+   height to keep the row under the pointer. Shelves held at the bottom of a short list would ride
+   up with that scroll, so they move down by it. `translate` composes with dnd-kit's transform and
+   is not animated, so they never visibly move. */
+[data-sidebar-shelf-lift] > li:has([data-sidebar-row^="shelf:"]),
+[data-sidebar-shelf-lift] > li:has([data-sidebar-row^="shelf:"]) ~ li {
+  translate: 0 var(--sidebar-shelf-lift);
+}
+
 /* While a just-sent message glides into view, the transcript is cut off at the composer's top, so
    the message rises out of the composer instead of showing around and under it first. Nothing sits
    behind the composer once the glide ends, so adding and removing the cut is not visible. */

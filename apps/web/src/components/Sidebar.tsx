@@ -92,6 +92,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -1127,6 +1128,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     /** The group the dragged thread would join or stay in. */
     readonly targetGroup: string | null;
     readonly contextDrag: boolean;
+    /** The pickup scroll that bottom-pinned shelves offset to stay in place. */
+    readonly shelfLift: number;
   } | null>(null);
   const [draggedProjectFolderId, setDraggedProjectFolderId] = useState<string | null>(null);
   const projectReleasePointRef = useRef<Coordinates | null>(null);
@@ -2314,6 +2317,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       };
     }
     dragCarriedRef.current = carried;
+    // Free space above the first shelf holds the shelves at the bottom of a short list; that much
+    // of the pickup scroll would carry them up with the rows.
+    const firstShelf = list?.querySelector('[data-sidebar-row^="shelf:"]')?.closest("li");
+    const pinnedShelfSpace = firstShelf
+      ? Number.parseFloat(getComputedStyle(firstShelf).marginTop) || 0
+      : 0;
     setDragState({
       activeKey,
       activeSection,
@@ -2323,6 +2332,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       occurredAt: new Date().toISOString(),
       activationY:
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
+      shelfLift: Math.min(dragScrollRef.current?.labelHeight ?? 0, pinnedShelfSpace),
     });
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
@@ -3819,6 +3829,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               >
                 <ul
                   ref={attachTreeRef}
+                  // The shelves move down by the pickup scroll so they stay put (see index.css).
+                  data-sidebar-shelf-lift={
+                    dragState !== null && !dragState.contextDrag && dragState.shelfLift > 0
+                      ? ""
+                      : undefined
+                  }
+                  style={
+                    dragState !== null && dragState.shelfLift > 0
+                      ? ({ "--sidebar-shelf-lift": `${dragState.shelfLift}px` } as CSSProperties)
+                      : undefined
+                  }
                   // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
                   // controls.
                   role="presentation"
