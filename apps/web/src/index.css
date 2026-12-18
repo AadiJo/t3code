@@ -2900,6 +2900,17 @@ code {
   outline-offset: -2px;
 }
 
+/* While a just-sent message glides into view, the transcript is cut off at the composer's top, so
+   the message rises out of the composer instead of showing around and under it first. Nothing sits
+   behind the composer once the glide ends, so adding and removing the cut is not visible. */
+[data-timeline-sent-message-rising] .messages-timeline-scroll {
+  /* The inset includes the overlay's top padding (pt-1.5 sm:pt-2); the cut sits on the border. */
+  clip-path: inset(0 0 calc(var(--timeline-composer-inset) - 0.375rem) 0);
+  @media (min-width: 640px) {
+    clip-path: inset(0 0 calc(var(--timeline-composer-inset) - 0.5rem) 0);
+  }
+}
+
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }

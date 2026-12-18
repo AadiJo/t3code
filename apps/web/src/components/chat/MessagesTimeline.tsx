@@ -61,6 +61,7 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
@@ -1739,6 +1740,20 @@ const ConversationTimeline = memo(function ConversationTimeline({
     );
   }
 
+  const followsEnd = !(
+    citationPositioning ||
+    (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
+    anchoredEndSpace ||
+    !liveFollowEnabled ||
+    fullscreenAppRowId !== null
+  );
+  const glidesToSentMessage =
+    followsEnd &&
+    isWorking &&
+    timelineEndsWithSentMessage(rows) &&
+    !syncing &&
+    !prefersReducedMotion &&
+    settlingListIdentity === null;
   return (
     <TooltipProvider>
       {activityAnnouncer}
@@ -1747,6 +1762,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
           <TooltipScrollDismissArea
             ref={attachTimelineViewportElement}
             className="relative h-full min-h-0"
+            // While a just-sent message glides in, the transcript is cut off at the composer's top
+            // (see index.css), so the message rises out of the composer.
+            data-timeline-sent-message-rising={glidesToSentMessage ? "" : undefined}
+            style={
+              { "--timeline-composer-inset": `${contentInsetEndAdjustment}px` } as CSSProperties
+            }
             data-assistant-citation-viewport="true"
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
             data-thread-find-highlights={findActive ? "" : undefined}
@@ -1782,17 +1803,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
               {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
               contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
               maintainScrollAtEnd={
-                citationPositioning ||
-                (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
-                anchoredEndSpace ||
-                !liveFollowEnabled ||
-                fullscreenAppRowId !== null
+                !followsEnd
                   ? false
-                  : isWorking &&
-                      timelineEndsWithSentMessage(rows) &&
-                      !syncing &&
-                      !prefersReducedMotion &&
-                      settlingListIdentity === null
+                  : glidesToSentMessage
                     ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
                     : TIMELINE_MAINTAIN_SCROLL_AT_END
               }
