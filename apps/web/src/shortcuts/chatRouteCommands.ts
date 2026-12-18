@@ -1,4 +1,9 @@
-import { AuthPreviewOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { isAtomCommandInterrupted, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  AuthPreviewOperateScope,
+  type EnvironmentId,
+  type ScopedProjectRef,
+} from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 
@@ -21,7 +26,8 @@ import {
 } from "../hooks/useHandleNewThread";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
-import { startNewThreadFromContext } from "../lib/chatThreadActions";
+import { environmentCatalog } from "../connection/catalog";
+import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
 import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
@@ -52,11 +58,12 @@ const CHAT_ROUTE_ID = "/_chat";
  */
 export function installChatRouteCommands(router: AnyRouter): () => void {
   const handleNewThread = createNewThreadHandler(router);
+  const readEnvironments = () =>
+    [...appAtomRegistry.get(environmentPresentations.presentationsAtom)].map(
+      ([environmentId, presentation]) => ({ ...presentation, environmentId }),
+    );
   const scratch = createScratchProjectActions({
-    environments: () =>
-      [...appAtomRegistry.get(environmentPresentations.presentationsAtom)].map(
-        ([environmentId, presentation]) => ({ ...presentation, environmentId }),
-      ),
+    environments: readEnvironments,
     primaryEnvironmentId: () => appAtomRegistry.get(primaryEnvironmentIdAtom),
     registry: appAtomRegistry,
     handleNewThread,
@@ -122,10 +129,94 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     event.stopPropagation();
   };
 
+  const readEnvironment = (environmentId: EnvironmentId) =>
+    readEnvironments().find((environment) => environment.environmentId === environmentId);
+  // A machine still on its first connect attempt gets the benefit of the doubt.
+  const isUnavailable = (environmentId: EnvironmentId) => {
+    const phase = readEnvironment(environmentId)?.connection.phase;
+    return phase !== undefined && phase !== "connected" && phase !== "connecting";
+  };
+  const reconnect = async (environmentId: EnvironmentId) => {
+    // A retry does nothing while the machine is switched off.
+    const result =
+      readEnvironment(environmentId)?.entry.enabled === false
+        ? await runAtomCommand(
+            appAtomRegistry,
+            environmentCatalog.setEnabled,
+            { environmentId, enabled: true },
+            { reportFailure: false },
+          )
+        : await runAtomCommand(appAtomRegistry, environmentCatalog.retryNow, environmentId, {
+            reportFailure: false,
+          });
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      toastManager.add(stackedThreadToast({ type: "error", title: m(msg("Could not reconnect")) }));
+    }
+  };
+  let offlineToastId: string | null = null;
+  /**
+   * A new-thread shortcut whose machine is offline says so instead of doing nothing, with a way
+   * forward when there is one. It shows even with In-app notifications off: it answers a key
+   * just pressed, not a thread alert. Pressing again replaces it.
+   */
+  const reportUnavailableMachine = (
+    environmentId: EnvironmentId,
+    instead: { readonly label: string; readonly run: () => void } | null,
+  ) => {
+    const environment = readEnvironment(environmentId);
+    const name = environment?.entry.target.label ?? m(msg("This machine"));
+    const state =
+      environment?.connection.phase === "reconnecting"
+        ? m(msg`${{ name }} is reconnecting.`)
+        : m(msg`${{ name }} is offline.`);
+    // Either button settles the question, so it also closes the toast.
+    const closeThen = (run: () => void) => () => {
+      if (offlineToastId !== null) toastManager.close(offlineToastId);
+      run();
+    };
+    const reconnectAction = {
+      children: m(msg("Reconnect")),
+      onClick: closeThen(() => void reconnect(environmentId)),
+    };
+    if (offlineToastId !== null) toastManager.close(offlineToastId);
+    offlineToastId = toastManager.add({
+      type: "warning",
+      title: instead ? m(msg`Couldn't start a thread on ${{ name }}`) : state,
+      description: instead ? state : m(msg("Start the thread once it reconnects.")),
+      actionProps: instead
+        ? { children: instead.label, onClick: closeThen(instead.run) }
+        : reconnectAction,
+      // Long enough to read and act on; the buttons sit under the text so neither squeezes it.
+      timeout: 10_000,
+      data: {
+        hideCopyButton: true,
+        actionLayout: "stacked-end",
+        ...(instead ? { secondaryActionProps: reconnectAction } : {}),
+      },
+    });
+  };
+  /** Starts a thread in `projectRef`, or explains why its machine cannot take one. */
+  const startNewThreadIn = (projectRef: ScopedProjectRef) => {
+    if (isUnavailable(projectRef.environmentId)) {
+      reportUnavailableMachine(projectRef.environmentId, {
+        label: m(msg("Pick another project")),
+        run: () => openCommandPalette({ open: "new-thread-in" }),
+      });
+      return;
+    }
+    void handleNewThread(projectRef);
+  };
+
   const startNewLocal: CommandHandler = (event) => {
     claim(event);
+    const context = readThreadContext();
+    const projectRef = resolveThreadActionProjectRef(context);
+    if (projectRef && isUnavailable(projectRef.environmentId)) {
+      startNewThreadIn(projectRef);
+      return;
+    }
     // With no current or open project, such as when every project is archived, pick one.
-    void startNewThreadFromContext(readThreadContext()).then((started) => {
+    void startNewThreadFromContext(context).then((started) => {
       if (!started) openCommandPalette({ open: "new-thread-in" });
     });
   };
@@ -144,12 +235,33 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       "chat.newLocal": startNewLocal,
       "chat.newWithoutProject": (event) => {
         const { activeThread, activeDraftThread } = readThreadContext();
-        const environmentId = scratch.scratchEnvironmentId(
-          activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null,
+        const viewed = activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
+        const environmentId = scratch.scratchEnvironmentId(viewed);
+        if (environmentId !== null) {
+          claim(event);
+          void scratch.startScratchThread(environmentId);
+          return;
+        }
+        // The machine it would have used is unavailable, so say which and offer another.
+        const intended = [appAtomRegistry.get(primaryEnvironmentIdAtom), viewed].find(
+          (candidate): candidate is EnvironmentId => candidate !== null && isUnavailable(candidate),
         );
-        if (environmentId === null) return;
+        if (intended === undefined) return;
         claim(event);
-        void scratch.startScratchThread(environmentId);
+        const offering = readEnvironments().filter(
+          (environment) => scratch.scratchWorkspaceRootFor(environment.environmentId) !== null,
+        );
+        const other =
+          offering.find((environment) => environment.environmentId === viewed) ?? offering[0];
+        reportUnavailableMachine(
+          intended,
+          other
+            ? {
+                label: m(msg`Start on ${{ name: other.entry.target.label }}`),
+                run: () => void scratch.startScratchThread(other.environmentId),
+              }
+            : null,
+        );
       },
       "chat.new": (event) => {
         const groups = readProjectGroups();
@@ -170,7 +282,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         });
         if (scopedProjectRef) {
           claim(event);
-          void handleNewThread(scopedProjectRef);
+          startNewThreadIn(scopedProjectRef);
           return;
         }
         if (

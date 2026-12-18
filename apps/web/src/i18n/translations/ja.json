@@ -8862,6 +8862,14 @@
     },
     " に再接続してください。"
   ],
+  "62e9be336f35c09c": "Could not reconnect",
+  "88b4f7811407058a": [["name"], " is reconnecting."],
+  "3528efb8a4dbc331": [["name"], " is offline."],
+  "79be67c8885af022": "再接続",
+  "d525810938b72abe": ["Couldn't start a thread on ", ["name"]],
+  "79f99a8b1164a7ca": "Start the thread once it reconnects.",
+  "80005022d876f62f": "Pick another project",
+  "bfeff9d159a5ed1e": ["Start on ", ["name"]],
   "886648d451e3a22e": "プレビューはデスクトップ専用です",
   "5941315e5a7107f4": "アプリ内プレビューを使うには、デスクトップアプリで T3 Code を開いてください。",
   "ea57f4b5a0a6b25f": [
@@ -11381,7 +11389,6 @@
   "a6528cf818473317": [["environment"], " に再接続しています"],
   "03f60bfa49fac05f": [["environment"], " はオフラインです"],
   "231ebd12f91c2ba1": "今すぐ再試行",
-  "79be67c8885af022": "再接続",
   "48ce6c77a1a4c1a7": [["environment"], " サーバーを更新できませんでした"],
   "58c3051c49053aca": [["environment"], " サーバーを更新しています"],
   "4ed36b1c42bbf339": "サーバーを更新できませんでした",

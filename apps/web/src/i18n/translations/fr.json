@@ -9418,6 +9418,14 @@
     },
     " pour modifier ses paramètres."
   ],
+  "62e9be336f35c09c": "Could not reconnect",
+  "88b4f7811407058a": [["name"], " is reconnecting."],
+  "3528efb8a4dbc331": [["name"], " is offline."],
+  "79be67c8885af022": "Se reconnecter",
+  "d525810938b72abe": ["Couldn't start a thread on ", ["name"]],
+  "79f99a8b1164a7ca": "Start the thread once it reconnects.",
+  "80005022d876f62f": "Pick another project",
+  "bfeff9d159a5ed1e": ["Start on ", ["name"]],
   "886648d451e3a22e": "L’aperçu est réservé à l’app desktop",
   "5941315e5a7107f4": "Ouvrez T3 Code dans l’app desktop pour utiliser l’aperçu intégré.",
   "ea57f4b5a0a6b25f": [
@@ -12008,7 +12016,6 @@
   "a6528cf818473317": [["environment"], " se reconnecte"],
   "03f60bfa49fac05f": [["environment"], " est hors ligne"],
   "231ebd12f91c2ba1": "Réessayer maintenant",
-  "79be67c8885af022": "Se reconnecter",
   "48ce6c77a1a4c1a7": ["Impossible de mettre à jour le serveur ", ["environment"]],
   "58c3051c49053aca": ["Mise à jour du serveur ", ["environment"]],
   "4ed36b1c42bbf339": "Impossible de mettre à jour le serveur",

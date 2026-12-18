@@ -9440,6 +9440,14 @@
     },
     " neu, um die Einstellungen zu ändern."
   ],
+  "62e9be336f35c09c": "Could not reconnect",
+  "88b4f7811407058a": [["name"], " is reconnecting."],
+  "3528efb8a4dbc331": [["name"], " is offline."],
+  "79be67c8885af022": "Neu verbinden",
+  "d525810938b72abe": ["Couldn't start a thread on ", ["name"]],
+  "79f99a8b1164a7ca": "Start the thread once it reconnects.",
+  "80005022d876f62f": "Pick another project",
+  "bfeff9d159a5ed1e": ["Start on ", ["name"]],
   "886648d451e3a22e": "Vorschau nur auf dem Desktop",
   "5941315e5a7107f4": "Öffne T3 Code in der Desktop-App, um die App-Vorschau zu nutzen.",
   "ea57f4b5a0a6b25f": [
@@ -12055,7 +12063,6 @@
   "a6528cf818473317": [["environment"], " verbindet sich neu"],
   "03f60bfa49fac05f": [["environment"], " ist offline"],
   "231ebd12f91c2ba1": "Jetzt erneut versuchen",
-  "79be67c8885af022": "Neu verbinden",
   "48ce6c77a1a4c1a7": ["Server ", ["environment"], " konnte nicht aktualisiert werden"],
   "58c3051c49053aca": ["Server ", ["environment"], " wird aktualisiert"],
   "4ed36b1c42bbf339": "Server konnte nicht aktualisiert werden",
