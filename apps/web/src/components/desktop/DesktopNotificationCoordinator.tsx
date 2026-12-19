@@ -9,8 +9,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   deriveAcknowledgedCompletions,
@@ -39,6 +38,7 @@ function EnvironmentNotifications({
   /** The thread open in this window while it has focus, if it is in this environment. */
   onScreenThreadId: ThreadId | null;
 }) {
+  const m = useMessages();
   const shell = useAtomValue(environmentShell.stateValueAtom(environmentId));
   const notificationMode = useClientSettings((settings) => settings.notificationMode);
   const appIconBadge = useClientSettings((settings) => settings.appIconBadgeEnabled);
@@ -90,7 +90,7 @@ function EnvironmentNotifications({
         lastSent.current = "";
         console.error("Could not synchronize notifications.", error);
       });
-  }, [shell, environmentId, label, notificationMode, appIconBadge, onScreenThreadId]);
+  }, [shell, environmentId, label, notificationMode, appIconBadge, onScreenThreadId, m]);
   return null;
 }
 
