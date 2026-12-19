@@ -1182,8 +1182,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly contextDrag: boolean;
     /** How far drop hints and a row turning into a card can reach past the list end. */
     readonly reach: number;
-    /** The pickup scroll that bottom-pinned shelves offset to stay in place. */
-    readonly shelfLift: number;
+    /**
+     * The list fit the sidebar before pickup. Its only scroll is the room made for the labels, and
+     * edge autoscroll would slide the whole list, shelves included, through it.
+     */
+    readonly listFits: boolean;
   } | null>(null);
   const dragSensorRef = useRef<SidebarPointerSensor | null>(null);
   const contextDragKeyRef = useRef<string | null>(null);
@@ -2421,11 +2424,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const hints = Number(
       activeThreads.length === 0 || (activeSection === "active" && activeThreads.length === 1),
     );
-    // Free space above the first shelf holds the shelves at the bottom of a short list; that much
-    // of the pickup scroll would carry them up with the rows.
-    const pinnedShelfSpace = firstShelf
-      ? Number.parseFloat(getComputedStyle(firstShelf).marginTop) || 0
-      : 0;
     setDragState({
       activeKey,
       activeSection,
@@ -2448,7 +2446,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       occurredAt: new Date().toISOString(),
       activationY:
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
-      shelfLift: Math.min(dragScrollRef.current?.labelHeight ?? 0, pinnedShelfSpace),
+      listFits: viewport ? viewport.scrollHeight <= viewport.clientHeight : true,
     });
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
@@ -4006,7 +4004,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           {showThreadList ? (
             <DndContext
               sensors={dndSensors}
-              autoScroll={isContextDrag ? false : SIDEBAR_AUTO_SCROLL}
+              autoScroll={isContextDrag || dragState?.listFits ? false : SIDEBAR_AUTO_SCROLL}
               collisionDetection={dndCollisionDetection}
               modifiers={dndModifiers}
               onDragStart={handleThreadDragStart}
@@ -4025,12 +4023,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               >
                 <ul
                   ref={attachTreeRef}
-                  // The shelves move down by the pickup scroll so they stay put (see index.css).
-                  data-sidebar-shelf-lift={
-                    dragState !== null && !dragState.contextDrag && dragState.shelfLift > 0
-                      ? ""
-                      : undefined
-                  }
                   // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
                   // controls.
                   role="presentation"
@@ -4049,10 +4041,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   style={
                     dragState === null
                       ? undefined
-                      : ({
-                          "--sidebar-drag-reach": `${dragState.reach}px`,
-                          "--sidebar-shelf-lift": `${dragState.shelfLift}px`,
-                        } as CSSProperties)
+                      : ({ "--sidebar-drag-reach": `${dragState.reach}px` } as CSSProperties)
                   }
                 >
                   {(() => {

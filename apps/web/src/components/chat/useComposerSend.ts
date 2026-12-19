@@ -1542,7 +1542,14 @@ export function useComposerSend(input: ComposerSendInput) {
     const optimisticAttachments = optimisticMessageAttachments(composerAttachmentsSnapshot);
     const steersActiveRun =
       !shouldQueueBehindActiveRun && phase === "running" && dispatchMode === "steer";
-    if (!shouldQueueBehindActiveRun) {
+    // Send-and-next leaves as the message goes out, so none of the send plays on this thread.
+    // Snapshot the next thread now; starting a turn can move this thread in the list.
+    const advanceToNextThread =
+      submissionIntent === "next" && !isLocalDraftThread
+        ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
+          handleNewThreadInActiveProject)
+        : null;
+    if (!shouldQueueBehindActiveRun && advanceToNextThread === null) {
       anchorNewTurn(
         scopedThreadKey(scopeThreadRef(activeThread.environmentId, threadIdForSend)),
         messageIdForSend,
@@ -1567,12 +1574,14 @@ export function useComposerSend(input: ComposerSendInput) {
     };
     // After leaving the thread during an upload, its previews were already released and the
     // message is never shown, so tracking them would keep them alive past the thread.
-    if (currentRouteThreadKeyRef.current === routeThreadKey) {
+    if (advanceToNextThread === null && currentRouteThreadKeyRef.current === routeThreadKey) {
       optimisticBlobPreviews.track(optimisticMessage);
     } else {
       optimisticBlobPreviews.release(optimisticMessage);
     }
-    setOptimisticUserMessages((existing) => [...existing, optimisticMessage]);
+    if (advanceToNextThread === null) {
+      setOptimisticUserMessages((existing) => [...existing, optimisticMessage]);
+    }
     setThreadError(threadIdForSend, null);
     if (expiredTerminalContextCount > 0) {
       const toastCopy = buildExpiredTerminalContextToastCopy(
@@ -1598,6 +1607,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (currentRouteThreadKeyRef.current === routeThreadKey) {
       promptRef.current = "";
       composerRef.current?.resetCursorState();
+      advanceToNextThread?.();
     }
 
     const title = deriveComposerSendTitle(sendSnapshot, m);
@@ -1636,12 +1646,6 @@ export function useComposerSend(input: ComposerSendInput) {
       failure = turnAttachmentsResult;
     }
 
-    // Snapshot the next thread now; starting a turn can move this thread in the list.
-    const advanceToNextThread =
-      submissionIntent === "next" && !isLocalDraftThread
-        ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
-          handleNewThreadInActiveProject)
-        : null;
     if (failure === null && compactBeforeSend) {
       const compactResult = await startThreadTurn({
         environmentId,
@@ -1826,7 +1830,6 @@ export function useComposerSend(input: ComposerSendInput) {
           }
         } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
           if (submissionIntent === "background") handleNewThreadInActiveProject();
-          else advanceToNextThread?.();
         }
         void recordPromptSent(environmentId);
       }
@@ -1961,6 +1964,28 @@ export function useComposerSend(input: ComposerSendInput) {
         );
       } else {
         const retryComposerImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
+        // Send-and-next already left the thread, so its restored draft is out of sight.
+        if (advanceToNextThread !== null) {
+          const sentThreadRef = scopeThreadRef(environmentId, threadIdForSend);
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: isAtomCommandInterrupted(failure)
+                ? m(msg("Message may not have been sent"))
+                : m(msg("Message not sent")),
+              description: m(msg("It's back in that thread's composer.")),
+              actionProps: {
+                children: m(msg("Open thread")),
+                onClick: () => {
+                  void navigate({
+                    to: "/$environmentId/$threadId",
+                    params: buildThreadRouteParams(sentThreadRef),
+                  });
+                },
+              },
+            }),
+          );
+        }
         if (currentRouteThreadKeyRef.current === routeThreadKey) {
           promptRef.current = sendSnapshot.draftText;
           composerImagesRef.current = retryComposerImages;
