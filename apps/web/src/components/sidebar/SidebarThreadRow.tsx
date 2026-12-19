@@ -144,7 +144,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
-import { useQuietThreadShell } from "../../state/entities";
+import { readThreadShell, useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -177,6 +177,13 @@ import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
 // environment's map, and every memoized row, stable across them.
+
+/** A side chat's parent thread, so its completion shows Done on the parent's row. */
+function sideChatParent(ref: ScopedThreadRef): string | null {
+  const lineage = readThreadShell(ref)?.lineage;
+  return lineage?.sideChat === true ? lineage.parentThreadId : null;
+}
+
 export type SidebarProviderEntry = Pick<
   ProviderInstanceEntry,
   | "instanceId"
@@ -1131,7 +1138,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     : null;
 
   // Historical threads stay read unless a new completion notification says otherwise.
-  const hasUnreadCompletionNotification = useUnreadDesktopCompletion(threadRef);
+  const hasUnreadCompletionNotification = useUnreadDesktopCompletion(threadRef, sideChatParent);
   const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
     thread,
     lastVisitedAt,
