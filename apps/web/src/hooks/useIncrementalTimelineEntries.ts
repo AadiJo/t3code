@@ -104,6 +104,7 @@ export function useIncrementalTimelineEntries(
     {
       ...timelineInput,
       resolve: timelineInput.resolve ?? resolve,
+      locale,
     },
     remembered,
   );
