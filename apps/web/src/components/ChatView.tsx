@@ -4320,6 +4320,7 @@ export default function ChatView(props: ChatViewProps) {
                   isPreparingWorktree={isPreparingWorktree}
                   footer={timelineFooter}
                   pendingHandoff={pendingHandoff}
+                  queuedTurnWaiting={hasQueuedTurns}
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />

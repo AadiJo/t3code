@@ -116,6 +116,8 @@ import {
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
   timelineEndsWithSentMessage,
+  timelineEndsWithUncommittedMessage,
+  timelineHoldsWaitingSteer,
   withPendingHandoffRow,
   type MessagesTimelineRow,
   type TimelineLatestRun,
@@ -305,6 +307,8 @@ interface MessagesTimelineProps {
   footer?: ReactNode;
   /** The context handoff the next message will make, shown as the timeline's pending row. */
   pendingHandoff?: ReactNode;
+  /** A queued turn waits in the footer, below the live output. */
+  queuedTurnWaiting?: boolean;
   /** A transient line in the timeline's existing end padding. */
   footerStatus?: ReactNode;
 
@@ -440,6 +444,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   worktreeSetup = null,
   footer = null,
   pendingHandoff = null,
+  queuedTurnWaiting = false,
   footerStatus = null,
   onCancelWorktreeSetup,
   retryableWorkspacePreparationRunIds = EMPTY_RUN_IDS,
@@ -1424,13 +1429,20 @@ const ConversationTimeline = memo(function ConversationTimeline({
     !liveFollowEnabled ||
     fullscreenAppRowId !== null
   );
+  // Output lands above a queued turn or a waiting steer. Gliding to each new block would push them
+  // down and slide them back, so the end follows instantly while one waits. A message still on its
+  // way to the server is rising out of the composer and keeps its glide.
+  const holdsWaitingMessage =
+    (queuedTurnWaiting || timelineHoldsWaitingSteer(rows)) &&
+    !timelineEndsWithUncommittedMessage(rows);
   const glides =
     followsEnd &&
     isWorking &&
     !syncing &&
     !prefersReducedMotion &&
     settlingListIdentity === null &&
-    !insetSettling;
+    !insetSettling &&
+    !holdsWaitingMessage;
   // A message the user just sent rises out of the composer (see index.css).
   const glidesToSentMessage = glides && timelineEndsWithSentMessage(rows);
   const maintainScrollAtEnd = !followsEnd

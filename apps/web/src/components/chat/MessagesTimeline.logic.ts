@@ -582,18 +582,36 @@ function keepWaitingSteersLast(
   return waiting.length === 0 ? rows : [...others, ...waiting];
 }
 
-/**
- * Whether the newest row, past the turn's live status rows, is a message the user just sent.
- * Only that glides into view: a glide still running when the turn ends stops the list from
- * holding the end, so agent output follows instantly.
- */
-export function timelineEndsWithSentMessage(rows: ReadonlyArray<MessagesTimelineRow>): boolean {
+/** The index of the newest row past the live status rows (Thinking, Working), or -1. */
+function newestContentRowIndex(rows: ReadonlyArray<MessagesTimelineRow>): number {
   for (let index = rows.length - 1; index >= 0; index -= 1) {
     const row = rows[index]!;
-    if (row.id === LIVE_ACTIVITY_ROW_ID || row.kind === "working") continue;
-    return row.kind === "message" && row.message.role === "user";
+    if (row.id !== LIVE_ACTIVITY_ROW_ID && row.kind !== "working") return index;
   }
-  return false;
+  return -1;
+}
+
+function sentMessageRow(row: MessagesTimelineRow | undefined) {
+  return row?.kind === "message" && row.message.role === "user" ? row : undefined;
+}
+
+/** Whether the newest row, past the turn's live status rows, is a message the user sent. */
+export function timelineEndsWithSentMessage(rows: ReadonlyArray<MessagesTimelineRow>): boolean {
+  return sentMessageRow(rows[newestContentRowIndex(rows)]) !== undefined;
+}
+
+/** Whether the newest row is a message you sent that the server has not committed yet. */
+export function timelineEndsWithUncommittedMessage(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+): boolean {
+  const row = sentMessageRow(rows[newestContentRowIndex(rows)]);
+  return row !== undefined && row.projectedItem === undefined;
+}
+
+/** Whether a steer the server has, but the agent has not read, waits below the live rows. */
+export function timelineHoldsWaitingSteer(rows: ReadonlyArray<MessagesTimelineRow>): boolean {
+  const row = sentMessageRow(rows[newestContentRowIndex(rows)]);
+  return row?.message.unreadSteer === true && row.projectedItem !== undefined;
 }
 
 const PENDING_HANDOFF_ROW: MessagesTimelineRow = {
@@ -610,25 +628,11 @@ const PENDING_HANDOFF_ROW: MessagesTimelineRow = {
 export function withPendingHandoffRow(
   rows: ReadonlyArray<MessagesTimelineRow>,
 ): MessagesTimelineRow[] {
-  const index = uncommittedTurnMessageIndex(rows);
-  return index === -1
-    ? [...rows, PENDING_HANDOFF_ROW]
-    : [...rows.slice(0, index), PENDING_HANDOFF_ROW, ...rows.slice(index)];
-}
-
-/** The newest row, past the live status rows, when it is your new turn's uncommitted message. */
-function uncommittedTurnMessageIndex(rows: ReadonlyArray<MessagesTimelineRow>): number {
-  for (let index = rows.length - 1; index >= 0; index -= 1) {
-    const row = rows[index]!;
-    if (row.id === LIVE_ACTIVITY_ROW_ID || row.kind === "working") continue;
-    return row.kind === "message" &&
-      row.message.role === "user" &&
-      row.projectedItem === undefined &&
-      !messageIsSteer(row.message)
-      ? index
-      : -1;
-  }
-  return -1;
+  const index = newestContentRowIndex(rows);
+  const row = sentMessageRow(rows[index]);
+  return row !== undefined && row.projectedItem === undefined && !messageIsSteer(row.message)
+    ? [...rows.slice(0, index), PENDING_HANDOFF_ROW, ...rows.slice(index)]
+    : [...rows, PENDING_HANDOFF_ROW];
 }
 
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
