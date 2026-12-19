@@ -596,6 +596,41 @@ export function timelineEndsWithSentMessage(rows: ReadonlyArray<MessagesTimeline
   return false;
 }
 
+const PENDING_HANDOFF_ROW: MessagesTimelineRow = {
+  kind: "pending-handoff",
+  id: "pending-handoff-row",
+  createdAt: null,
+};
+
+/**
+ * Adds the context handoff the next message will make where the committed handoff lands: above a
+ * new turn's message still on its way to the server, else at the end. It is a list row throughout,
+ * so sending and committing the message move nothing around it.
+ */
+export function withPendingHandoffRow(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+): MessagesTimelineRow[] {
+  const index = uncommittedTurnMessageIndex(rows);
+  return index === -1
+    ? [...rows, PENDING_HANDOFF_ROW]
+    : [...rows.slice(0, index), PENDING_HANDOFF_ROW, ...rows.slice(index)];
+}
+
+/** The newest row, past the live status rows, when it is your new turn's uncommitted message. */
+function uncommittedTurnMessageIndex(rows: ReadonlyArray<MessagesTimelineRow>): number {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!;
+    if (row.id === LIVE_ACTIVITY_ROW_ID || row.kind === "working") continue;
+    return row.kind === "message" &&
+      row.message.role === "user" &&
+      row.projectedItem === undefined &&
+      !messageIsSteer(row.message)
+      ? index
+      : -1;
+  }
+  return -1;
+}
+
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly continuesWorkLog?: boolean;
   readonly historyEndOrdinal?: number | undefined;
@@ -625,6 +660,7 @@ function timelineEntryHistoryOrdinal(entry: TimelineEntry | undefined): number |
 }
 
 type MessagesTimelineRowContent =
+  | { kind: "pending-handoff"; id: string; createdAt: null }
   | {
       kind: "worktree-setup";
       id: string;
@@ -3340,6 +3376,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.label === bt.label
       );
     }
+    case "pending-handoff":
+      return true;
     case "worktree-setup": {
       const bw = b as typeof a;
       return a.snapshot === bw.snapshot && a.embedded === bw.embedded;
