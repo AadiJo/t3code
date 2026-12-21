@@ -1399,8 +1399,9 @@ function cloneWithListMarkers(range: Range, container: Element): void {
   }
 }
 
+/** Reads only the ranges, so a caller can pass a range over a whole message as well. */
 export function chatMarkdownClipboardPayload(
-  selection: Selection,
+  selection: Pick<Selection, "rangeCount" | "getRangeAt">,
 ): MarkdownClipboardPayload | null {
   const texts: string[] = [];
   const htmls: string[] = [];
