@@ -595,6 +595,14 @@ function sentMessageRow(row: MessagesTimelineRow | undefined) {
   return row?.kind === "message" && row.message.role === "user" ? row : undefined;
 }
 
+/**
+ * Whether the turn's live status rows (Working, Thinking) are on screen. When a turn folds up they
+ * go, and the rows they summarized collapse into the turn's fold.
+ */
+export function timelineShowsLiveTurn(rows: ReadonlyArray<MessagesTimelineRow>): boolean {
+  return rows.some((row) => row.id === LIVE_ACTIVITY_ROW_ID || row.kind === "working");
+}
+
 /** Whether the newest row, past the turn's live status rows, is a message the user sent. */
 export function timelineEndsWithSentMessage(rows: ReadonlyArray<MessagesTimelineRow>): boolean {
   return sentMessageRow(rows[newestContentRowIndex(rows)]) !== undefined;

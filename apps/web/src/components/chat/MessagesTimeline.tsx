@@ -118,6 +118,7 @@ import {
   timelineEndsWithSentMessage,
   timelineEndsWithUncommittedMessage,
   timelineHoldsWaitingSteer,
+  timelineShowsLiveTurn,
   withPendingHandoffRow,
   type MessagesTimelineRow,
   type TimelineLatestRun,
@@ -1435,9 +1436,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const holdsWaitingMessage =
     (queuedTurnWaiting || timelineHoldsWaitingSteer(rows)) &&
     !timelineEndsWithUncommittedMessage(rows);
+  // A turn that folds up shrinks the list at once, which drops the end into place in one frame.
+  // Gliding back to the new end after that drop bounces the view, so the glide needs the turn's
+  // live rows on screen; a thread still counted as working (a background task) keeps no glide.
   const glides =
     followsEnd &&
     isWorking &&
+    timelineShowsLiveTurn(rows) &&
     !syncing &&
     !prefersReducedMotion &&
     settlingListIdentity === null &&
@@ -2002,8 +2007,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
               onLayout={pinEndOnViewportResize}
               // A restore owns the scroll position until it lands. Anchoring would
               // move it for the previous thread's header as the list swaps threads.
+              // Following the end, the end is the anchor: holding the top row while a turn folds
+              // up would drop the view, and pinning the end afterwards would bounce it back.
               maintainVisibleContentPosition={
-                findActive || citationPositioning || restoringThreadPosition
+                findActive || citationPositioning || restoringThreadPosition || followsEnd
                   ? false
                   : maintainVisibleContentPosition
               }
