@@ -281,7 +281,7 @@ export const ChatHeader = memo(function ChatHeader({
       <ProjectFavicon
         project={activeProject}
         fallbackProjects={iconFallbacks}
-        className="size-3.5 [[data-popout-window-buttons]_&]:size-[14px]"
+        className="size-3.5"
       />
       <MiddleTruncate
         data-slot="workspace-breadcrumb-text"
@@ -381,7 +381,7 @@ export const ChatHeader = memo(function ChatHeader({
               autoFocus
               dir="auto"
               aria-label={gt`Thread title`}
-              className="min-w-0 flex-1 rounded-sm bg-transparent text-sm font-medium [[data-popout-window-buttons]_&]:text-popout-title text-foreground outline-none ring-1 ring-inset ring-ring/50 focus:ring-ring"
+              className="min-w-0 flex-1 rounded-sm bg-transparent text-sm font-medium text-foreground outline-none ring-1 ring-inset ring-ring/50 focus:ring-ring"
               defaultValue={renamingTitle}
               onBlur={(event) => {
                 if (renameCommittedRef.current) return;
