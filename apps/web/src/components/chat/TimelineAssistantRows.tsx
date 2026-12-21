@@ -1,4 +1,5 @@
 import { ReadAloudButton, toastReadAloudError } from "./ReadAloudButton";
+import { chatMarkdownClipboardPayload } from "@t3tools/shared/markdownClipboard";
 import {
   clearReadAloudHover,
   hoverReadAloudWord,
@@ -390,7 +391,28 @@ function AssistantCopyButton({
     return null;
   }
 
-  return <MessageCopyButton text={assistantCopyState.text ?? ""} variant="ghost" />;
+  return (
+    <MessageCopyButton
+      text={assistantCopyState.text ?? ""}
+      html={(button) => renderedMessageHtml(button.ownerDocument, message.id)}
+      variant="ghost"
+    />
+  );
+}
+
+/**
+ * The rendered reply as HTML, so pasting into a rich editor keeps its formatting; plain text
+ * targets still get the markdown. The copy button can sit in a row below the message, so the
+ * reply is found by message id. Null when the reply is not rendered (scrolled out of the list).
+ */
+function renderedMessageHtml(document: Document, messageId: string): string | null {
+  const markdown = document.querySelector(
+    `[data-timeline-row-kind="message"][data-message-id="${CSS.escape(messageId)}"] .chat-markdown`,
+  );
+  if (!markdown) return null;
+  const range = document.createRange();
+  range.selectNodeContents(markdown);
+  return chatMarkdownClipboardPayload({ rangeCount: 1, getRangeAt: () => range })?.html ?? null;
 }
 
 export function ProposedPlanTimelineRow({

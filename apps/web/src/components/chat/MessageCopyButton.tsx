@@ -14,6 +14,7 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   label: labelProp,
   icon: Icon = CopyIcon,
   extraFlavors,
+  html,
   size = "xs",
   variant = "outline",
   className,
@@ -22,6 +23,8 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   label?: string;
   icon?: LucideIcon;
   extraFlavors?: Readonly<Record<string, string>>;
+  /** Formatted copy, read on click so it matches what is rendered then. */
+  html?: (button: HTMLButtonElement) => string | null;
   size?: "xs" | "icon-xs";
   variant?: "outline" | "ghost";
   className?: string;
@@ -42,7 +45,14 @@ export const MessageCopyButton = memo(function MessageCopyButton({
       render={
         <Button
           aria-label={label}
-          onClick={() => copyToClipboard(text)}
+          onClick={(event) => {
+            const formatted = html?.(event.currentTarget);
+            copyToClipboard(
+              text,
+              undefined,
+              formatted ? { ...extraFlavors, "text/html": formatted } : extraFlavors,
+            );
+          }}
           ref={ref}
           type="button"
           size={size}
