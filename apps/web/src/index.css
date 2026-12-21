@@ -207,6 +207,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --text-4xs--line-height: 1;
   --text-5xs: 0.4375rem;
   --text-5xs--line-height: 1;
+  /* Window title rows. In px so they keep the height of the macOS window buttons beside them,
+     which ignore the font size setting. */
+  --text-titlebar: 15px;
+  --text-titlebar--line-height: calc(20 / 15);
   /* Motion. drawer is the decelerating curve for surfaces that slide or pop in
      (composer context, pills). */
   --inset-shadow-control-highlight: 0 1px rgb(255 255 255 / 16%);
