@@ -87,14 +87,18 @@ function parseMailtoAddress(rawUrl: string): Option.Option<string> {
   }
 }
 
-function syncMacosWindowButtons(window: Electron.BrowserWindow): void {
+/**
+ * Centers the window buttons on the zoomed title bar. A pop-out passes the main window's zoom: it
+ * draws at that zoom, but a new pop-out still reports 100% until its first page commits.
+ */
+function syncMacosWindowButtons(
+  window: Electron.BrowserWindow,
+  zoomFactor = window.webContents.getZoomFactor(),
+): void {
   if (window.isDestroyed() || window.isFullScreen()) return;
   window.setWindowButtonPosition({
     x: 16,
-    y: Math.round(
-      (WORKSPACE_TOPBAR_HEIGHT * window.webContents.getZoomFactor()) / 2 -
-        MACOS_WINDOW_BUTTON_RADIUS,
-    ),
+    y: Math.round((WORKSPACE_TOPBAR_HEIGHT * zoomFactor) / 2 - MACOS_WINDOW_BUTTON_RADIUS),
   });
 }
 
@@ -472,7 +476,9 @@ export const make = Effect.gen(function* () {
     if (environment.platform === "darwin") syncMacosWindowButtons(window);
     for (const popout of threadPopouts.values()) {
       popout.webContents.setZoomLevel(webContents.getZoomLevel());
-      if (environment.platform === "darwin") syncMacosWindowButtons(popout);
+      if (environment.platform === "darwin") {
+        syncMacosWindowButtons(popout, webContents.getZoomFactor());
+      }
     }
     // App zoom propagates to guests; restore each preview's own zoom.
     yield* previewManager.reapplyZoom();
@@ -910,7 +916,7 @@ export const make = Effect.gen(function* () {
       holdBackgroundThrottlingOff(window.webContents, "thread-popouts", true);
       popout.webContents.setZoomLevel(window.webContents.getZoomLevel());
       if (environment.platform === "darwin") {
-        syncMacosWindowButtons(popout);
+        syncMacosWindowButtons(popout, window.webContents.getZoomFactor());
         // The page that draws the pop-out runs in this window, so it hears the pop-out's state here.
         // A pop-out opened from a full screen window starts full screen without an enter event.
         // The page subscribes in the same task as `window.open`, so this message cannot beat it.
@@ -923,7 +929,7 @@ export const make = Effect.gen(function* () {
           }
         });
         popout.on("leave-full-screen", () => {
-          syncMacosWindowButtons(popout);
+          syncMacosWindowButtons(popout, window.webContents.getZoomFactor());
           if (!window.isDestroyed()) {
             window.webContents.send(WINDOW_FULLSCREEN_STATE_CHANNEL, false, frameName);
           }
