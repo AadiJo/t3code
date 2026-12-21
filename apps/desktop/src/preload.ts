@@ -50,13 +50,15 @@ try {
 const clientPlatform = process.platform;
 
 if (clientPlatform === "darwin") {
-  // Native window buttons end at 70 points and ignore Chromium zoom. Add the right-side
-  // controls' 0.75rem gap, so the sidebar toggle sits as far from them as the right toggle
-  // sits from the window edge.
+  // Native window buttons ignore Chromium zoom. They end at 70 points, or 78 from macOS 26, whose
+  // buttons are larger and further apart. Add the right-side controls' 0.75rem gap, so the
+  // sidebar toggle sits as far from them as the right toggle sits from the window edge.
+  const macosMajor = Number.parseInt(process.getSystemVersion(), 10);
+  const windowButtonsEnd = macosMajor >= 26 ? 78 : 70;
   const syncWindowControlInset = () => {
     document.documentElement.style.setProperty(
       "--desktop-window-controls-inset",
-      `calc(${70 / webFrame.getZoomFactor()}px + 0.75rem)`,
+      `calc(${windowButtonsEnd / webFrame.getZoomFactor()}px + 0.75rem)`,
     );
   };
   window.addEventListener("DOMContentLoaded", syncWindowControlInset, { once: true });
