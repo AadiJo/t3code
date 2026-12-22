@@ -57,6 +57,11 @@ export interface TimelineViewport {
    * upward scroll it causes is not read as the user's. Returns the release.
    */
   readonly holdProgrammaticScroll: () => () => void;
+  /**
+   * Call when rows were added above. A flick that was pushing against the top has momentum left,
+   * which would carry the reader far into the new rows; this absorbs the rest of that flick.
+   */
+  readonly absorbTopMomentum: () => void;
   /** Follow announces letting go, so the list can remember it is reading history. */
   readonly followReleased: () => void;
   readonly onFollowReleased: (listener: () => void) => () => void;
@@ -79,6 +84,12 @@ const SPACE_ACTIVATED_SELECTOR = [
   '[role="switch"]',
   '[role="tab"]',
 ].join(",");
+// Momentum sends a wheel event nearly every frame, so a gap this long means the flick is over.
+const WHEEL_FLICK_GAP_MS = 120;
+// Rendering the loaded rows can hold up the flick's next event for longer than that.
+const LOADED_ROWS_RENDER_MS = 500;
+// Momentum only slows down. This many events in a row that don't are fingers or a mouse wheel.
+const STEADY_WHEEL_EVENTS = 3;
 // Wide enough for an overlay scrollbar, which takes no layout space (macOS Firefox).
 const SCROLLBAR_HIT_PX = 16;
 
@@ -101,9 +112,55 @@ export function attachTimelineViewport(
   const emit = (navigation: TimelineNavigation) => {
     for (const listener of listeners) listener(navigation);
   };
+  let lastUpWheel: { readonly at: number; readonly speed: number; readonly atTop: boolean } | null =
+    null;
+  let absorbing: { steady: number; timer: number; readonly restore: () => void } | null = null;
+  const stopAbsorbing = () => {
+    if (!absorbing) return;
+    view.clearTimeout(absorbing.timer);
+    absorbing.restore();
+    absorbing = null;
+  };
+  const absorbTopMomentum = () => {
+    if (!lastUpWheel?.atTop || performance.now() - lastUpWheel.at > LOADED_ROWS_RENDER_MS) return;
+    if (absorbing) return;
+    // Momentum events can't be cancelled, so the node stops taking wheel scrolls instead. Scrolling
+    // from code still works, and the gutter keeps text from rewrapping without its scrollbar.
+    const { overflowY, scrollbarGutter } = scrollNode.style;
+    if (scrollNode.offsetWidth > scrollNode.clientWidth)
+      scrollNode.style.scrollbarGutter = "stable";
+    scrollNode.style.overflowY = "hidden";
+    absorbing = {
+      steady: 0,
+      timer: view.setTimeout(stopAbsorbing, WHEEL_FLICK_GAP_MS),
+      restore: () => {
+        scrollNode.style.overflowY = overflowY;
+        scrollNode.style.scrollbarGutter = scrollbarGutter;
+      },
+    };
+  };
+  /** Whether this wheel event is the tail of the flick being absorbed. */
+  const absorbsWheel = (event: WheelEvent, previousSpeed: number) => {
+    if (!absorbing) return false;
+    const speed = -event.deltaY;
+    absorbing.steady = speed < previousSpeed ? 0 : absorbing.steady + 1;
+    if (speed <= 0 || speed > previousSpeed * 1.25 + 2 || absorbing.steady >= STEADY_WHEEL_EVENTS) {
+      stopAbsorbing();
+      return false;
+    }
+    view.clearTimeout(absorbing.timer);
+    absorbing.timer = view.setTimeout(stopAbsorbing, WHEEL_FLICK_GAP_MS);
+    return true;
+  };
   const handleWheel = (event: WheelEvent) => {
     if (event.ctrlKey || !isTimelineScrollTarget(event.target, scrollNode, event.deltaY, event))
       return;
+    const absorbed = absorbsWheel(event, lastUpWheel?.speed ?? 0);
+    lastUpWheel =
+      event.deltaY < 0
+        ? { at: performance.now(), speed: -event.deltaY, atTop: scrollNode.scrollTop <= 1 }
+        : null;
+    if (absorbed) return;
     emit({ source: "wheel", direction: event.deltaY < 0 ? "up" : "down" });
   };
   const handleTouchMove = () => emit({ source: "touch" });
@@ -125,6 +182,7 @@ export function attachTimelineViewport(
   // Scrollbar drags produce no wheel/touch events. The scroll node's own padding
   // also targets it, so only a press at its trailing edge counts.
   const handlePointerDown = (event: PointerEvent) => {
+    stopAbsorbing();
     mouseHeld = event.button === 0 && event.pointerType === "mouse";
     emit({
       source: "pointer",
@@ -232,6 +290,7 @@ export function attachTimelineViewport(
         programmaticHolds -= 1;
       };
     },
+    absorbTopMomentum,
     followReleased: () => {
       for (const listener of followReleasedListeners) listener();
     },
@@ -240,6 +299,7 @@ export function attachTimelineViewport(
       return () => followReleasedListeners.delete(listener);
     },
     dispose: () => {
+      stopAbsorbing();
       view.removeEventListener("message", handleFrameResize, true);
       listeners.clear();
       followReleasedListeners.clear();
