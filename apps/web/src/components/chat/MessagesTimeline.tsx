@@ -1380,6 +1380,26 @@ const ConversationTimeline = memo(function ConversationTimeline({
       syncHistoryAutoLoadStable,
     ],
   );
+  const absorbMomentumAfterLoad = useStableCallback(
+    (history: {
+      readonly leadingItemId: string | null;
+      readonly gapsSignature: string;
+      readonly loading: boolean;
+    }) => {
+      if (history.leadingItemId !== null) viewportRef.current?.absorbTopMomentum();
+    },
+  );
+  // Loaded rows can commit before the load reports done, so any of these changing counts.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stops the scroll node's leftover flick momentum before the loaded rows paint
+  useLayoutEffect(
+    () =>
+      absorbMomentumAfterLoad({
+        leadingItemId: historyLeadingItemId,
+        gapsSignature: historyGapsSignature,
+        loading: historyLoading,
+      }),
+    [absorbMomentumAfterLoad, historyGapsSignature, historyLeadingItemId, historyLoading],
+  );
   const citationPositioningIdentityRef = useRef<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- citation positioning suppresses onIsAtEndChange during scroll, and settling emits no further scroll event
   useLayoutEffect(() => {
