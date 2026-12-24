@@ -6,6 +6,7 @@ import {
   DesktopNotificationSnapshot,
   desktopNotificationTitles,
 } from "@t3tools/contracts";
+import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -42,7 +43,7 @@ function windowsToastXml(input: { id: string; title: string; lines: readonly str
 
 /**
  * Owns saved unread state and native notifications for this desktop installation. macOS shows
- * the unread count on the Dock here, unless the app icon badge setting is off; on Windows the
+ * the count of alerting items on the Dock here, unless the app icon badge setting is off; on Windows the
  * renderer draws it as a taskbar overlay.
  */
 export const installElectronNotifications = Effect.fn("desktop.notifications.install")(
@@ -72,16 +73,19 @@ export const installElectronNotifications = Effect.fn("desktop.notifications.ins
     );
     const native = new Map<string, Notification>();
     // Read at launch so the Dock does not flash a count the user turned off; each sync updates it.
-    let appIconBadge = Option.match(
+    const saved = Option.getOrElse(
       yield* clientSettings.get.pipe(Effect.orElseSucceed(Option.none)),
-      {
-        onNone: () => DEFAULT_CLIENT_SETTINGS.appIconBadgeEnabled,
-        onSome: (settings) => settings.appIconBadgeEnabled,
-      },
+      () => DEFAULT_CLIENT_SETTINGS,
     );
+    let appIconBadge = saved.appIconBadgeEnabled;
+    let onlyWhenNeeded = saved.notificationsOnlyWhenNeeded;
     const applyDockBadge = () => {
       if (mac)
-        app.setBadgeCount(appIconBadge ? state.items.filter((item) => !item.read).length : 0);
+        app.setBadgeCount(
+          appIconBadge
+            ? state.items.filter((item) => isAlertingNotification(item, onlyWhenNeeded)).length
+            : 0,
+        );
     };
     // Windows reports a toast click both on the live object and through activation.
     const opened = new Set<string>();
@@ -216,8 +220,12 @@ export const installElectronNotifications = Effect.fn("desktop.notifications.ins
           lock.withPermit(
             Effect.gen(function* () {
               if (!(yield* authorized(event))) return;
-              if (snapshot.appIconBadge !== appIconBadge) {
+              if (
+                snapshot.appIconBadge !== appIconBadge ||
+                snapshot.onlyWhenNeeded !== onlyWhenNeeded
+              ) {
                 appIconBadge = snapshot.appIconBadge;
+                onlyWhenNeeded = snapshot.onlyWhenNeeded;
                 applyDockBadge();
               }
               const result = reconcileNotifications(
@@ -232,7 +240,7 @@ export const installElectronNotifications = Effect.fn("desktop.notifications.ins
               )
                 return;
               for (const item of result.added) {
-                if (focused()) continue;
+                if (focused() || !isAlertingNotification(item, onlyWhenNeeded)) continue;
                 if (!Notification.isSupported()) continue;
                 const title = desktopNotificationTitles[item.kind];
                 const lines = [item.threadTitle, `${item.projectTitle} · ${item.environmentTitle}`];

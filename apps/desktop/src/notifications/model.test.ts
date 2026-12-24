@@ -33,6 +33,7 @@ const thread = (patch: Partial<DesktopNotificationThread> = {}): DesktopNotifica
 const snapshot = (...threads: DesktopNotificationThread[]) => ({
   notificationMode: "notifications" as const,
   appIconBadge: true,
+  onlyWhenNeeded: false,
   environmentIds: [environmentId],
   threads,
 });
@@ -361,7 +362,13 @@ describe("desktop notification lifecycle", () => {
     expect(
       reconcileNotifications(
         first.state,
-        { notificationMode: "notifications", appIconBadge: true, environmentIds: [], threads: [] },
+        {
+          notificationMode: "notifications",
+          appIconBadge: true,
+          onlyWhenNeeded: false,
+          environmentIds: [],
+          threads: [],
+        },
         now,
       ).state,
     ).toBe(first.state);
@@ -380,6 +387,7 @@ describe("desktop notification lifecycle", () => {
       {
         notificationMode: "notifications",
         appIconBadge: true,
+        onlyWhenNeeded: false,
         environmentIds: [environmentId, remote],
         threads: [thread(), thread({ environmentId: remote })],
       },
@@ -390,6 +398,7 @@ describe("desktop notification lifecycle", () => {
       {
         notificationMode: "notifications",
         appIconBadge: true,
+        onlyWhenNeeded: false,
         environmentIds: [environmentId, remote],
         threads: [thread({ input: true }), thread({ environmentId: remote, input: true })],
       },

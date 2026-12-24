@@ -67,6 +67,8 @@ export function desktopTurnState(
   status: ThreadListStatus,
 ): DesktopNotificationThread["turnState"] {
   if (run === null) return null;
+  // The provider can fail or hit its limit after the run itself completed.
+  if (status === "failed" || status === "limited") return "error";
   switch (run.status) {
     case "completed":
       return status === "ready" || status === "waiting" ? "completed" : "running";

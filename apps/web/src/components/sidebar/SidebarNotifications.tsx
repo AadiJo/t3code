@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 import { T, useGT } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
+import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import type { DesktopNotification, DesktopNotificationKind } from "@t3tools/contracts";
 import { useClientSettings } from "../../hooks/useSettings";
 import {
@@ -36,6 +37,7 @@ const colors = {
 export function SidebarNotifications() {
   const items = useDesktopNotifications((state) => state.items);
   const enabled = useClientSettings((settings) => settings.notificationInboxEnabled);
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const navigate = useNavigate();
@@ -47,8 +49,10 @@ export function SidebarNotifications() {
     failed: gt`Turn failed`,
     completed: gt`Turn completed`,
   };
-  const unread = items.filter((item) => !item.read);
+  // Quiet completions are listed only under All, where they can still be read.
+  const unread = items.filter((item) => isAlertingNotification(item, onlyWhenNeeded));
   const visible = showAll ? items : unread;
+  const readable = visible.filter((item) => !item.read);
   const report = () =>
     toastManager.add({ type: "error", title: gt`Could not mark notification as read` });
   const openThread = (item: DesktopNotification) => {
@@ -91,12 +95,12 @@ export function SidebarNotifications() {
             <PopoverTitle>{gt`Notifications`}</PopoverTitle>
             <button
               type="button"
-              disabled={unread.length === 0}
+              disabled={readable.length === 0}
               className="text-xs text-muted-foreground hover:text-popover-foreground disabled:opacity-40"
               onClick={() => {
                 void updateDesktopNotifications({
                   type: "read",
-                  ids: unread.map((item) => item.id),
+                  ids: readable.map((item) => item.id),
                 }).catch(report);
               }}
             >

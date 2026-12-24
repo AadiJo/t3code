@@ -159,6 +159,7 @@ describe("desktop turn state", () => {
     // A queued message that sends by itself means the agent continues.
     expect(desktopTurnState(completed, "working")).toBe("running");
     expect(desktopTurnState({ ...completed, status: "failed" }, "ready")).toBe("error");
+    expect(desktopTurnState(completed, "limited")).toBe("error");
     expect(desktopTurnState(null, "ready")).toBeNull();
   });
 });

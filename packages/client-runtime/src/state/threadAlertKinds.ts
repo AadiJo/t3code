@@ -1,0 +1,22 @@
+import type { DesktopNotification } from "@t3tools/contracts";
+
+/** Which thread alerts a device raises. Only when needed keeps finished turns quiet; approvals, questions and failures still alert. */
+export function resolveThreadAlertKinds(onlyWhenNeeded: boolean) {
+  return {
+    notifyOnApproval: true,
+    notifyOnInput: true,
+    notifyOnCompletion: !onlyWhenNeeded,
+    notifyOnFailure: true,
+  };
+}
+
+/** Whether an inbox item counts toward the bell, the app icon badge and system notifications. A quiet completion stays unread, so its thread still shows Done. */
+export function isAlertingNotification(
+  item: Pick<DesktopNotification, "kind" | "read">,
+  onlyWhenNeeded: boolean,
+): boolean {
+  return (
+    !item.read &&
+    (item.kind !== "completed" || resolveThreadAlertKinds(onlyWhenNeeded).notifyOnCompletion)
+  );
+}

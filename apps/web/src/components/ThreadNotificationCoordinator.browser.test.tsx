@@ -11,6 +11,7 @@ import { fakeTimers, stubGlobal } from "../../test/render";
 const state = vi.hoisted(() => ({
   mode: "off" as ClientSettings["notificationMode"],
   inApp: true,
+  onlyWhenNeeded: false,
   add: vi.fn((_toast: { title: string }) => "toast-1"),
   close: vi.fn(),
   sound: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
   getClientSettings: (() => ({
     notificationMode: state.mode,
     inAppNotificationsEnabled: state.inApp,
+    notificationsOnlyWhenNeeded: state.onlyWhenNeeded,
   })) as never,
 }));
 vi.mock(import("../threadNotifications"), async (original) => ({
@@ -125,7 +127,7 @@ function threadShell(input: ThreadInput) {
 // the thread, and `waitOutGrace` runs the timers it left pending.
 function setup(options: { readonly focused?: boolean } = {}) {
   vi.clearAllMocks();
-  Object.assign(state, { mode: "off", inApp: true });
+  Object.assign(state, { mode: "off", inApp: true, onlyWhenNeeded: false });
   const stack = new AsyncDisposableStack();
   const registry = AtomRegistry.make();
   stack.defer(() => registry.dispose());
@@ -220,6 +222,17 @@ describe("thread notifications", () => {
     expect(state.close.mock.invocationCallOrder[0]).toBeLessThan(
       state.add.mock.invocationCallOrder[1]!,
     );
+  });
+
+  it("shows no toast for a finished turn when only notifying on need", async () => {
+    await using app = setup();
+    state.onlyWhenNeeded = true;
+    app.start();
+    using _timers = fakeTimers();
+
+    app.show({ completedAt: "2026-09-13T10:00:00.000Z" });
+    await app.waitOutGrace();
+    expect(state.add).not.toHaveBeenCalled();
   });
 
   it("leaves background macOS alerts to the desktop app but keeps the sound", async () => {
