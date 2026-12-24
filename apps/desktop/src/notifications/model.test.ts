@@ -47,6 +47,32 @@ describe("results the user was asked to read", () => {
   const completed = thread({ turnState: "completed", completedAt: now, readState: "unread" });
   const unread = (state: NotificationState) => state.items.filter((item) => !item.read);
 
+  it("keeps a silent follow-up read without acknowledging a previous result", () => {
+    const flagged = reconcileNotifications(baseline(), snapshot({ ...completed, result }), now);
+    const next = { ...completed, turnId: "turn-2", result };
+    const silent = reconcileNotifications(
+      flagged.state,
+      { ...snapshot(next), onlyWhenNeeded: true },
+      now,
+    );
+    expect(silent.added).toEqual([]);
+    expect(unread(silent.state)).toMatchObject([{ summary: result.summary }]);
+  });
+
+  it("does not revive a result that was already on screen when its flag arrives", () => {
+    const seen = reconcileNotifications(
+      baseline(),
+      { ...snapshot({ ...completed, onScreen: true }), onlyWhenNeeded: true },
+      now,
+    );
+    const late = reconcileNotifications(
+      seen.state,
+      { ...snapshot({ ...completed, result }), onlyWhenNeeded: true },
+      now,
+    );
+    expect(unread(late.state)).toEqual([]);
+  });
+
   it("alerts once per run, whether the flag comes with the completion or after it", () => {
     const together = reconcileNotifications(baseline(), snapshot({ ...completed, result }), now);
     expect(together.added).toMatchObject([{ kind: "completed", summary: result.summary }]);

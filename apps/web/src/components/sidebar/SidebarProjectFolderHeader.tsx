@@ -1,3 +1,4 @@
+import { useClientSettings } from "../../hooks/useSettings";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
@@ -75,11 +76,13 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   if (dragOver && !canDrop) setDragOver(false);
   const rowId = sidebarFolderRowId(group.projectKey);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
   const hasHiddenThreads = hiddenThreads.length > 0;
   const dot = hasHiddenThreads
     ? resolveSidebarFolderDot(
         hiddenThreads.map((thread) => ({
           ...thread,
+          onlyWhenNeeded,
           lastVisitedAt: resolveThreadLastVisitedAt(
             thread.lastVisitedAt,
             localLastVisitedAtById[

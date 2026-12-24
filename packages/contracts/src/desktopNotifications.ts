@@ -23,6 +23,8 @@ export const DesktopNotification = Schema.Struct({
   resolved: Schema.Boolean,
   /** On a completion whose agent asked the user to read the result: what it found. */
   summary: Schema.optionalKey(Schema.String),
+  /** Read only because this completion was silent. A delayed result can still alert. */
+  autoRead: Schema.optionalKey(Schema.Boolean),
   /** On a completion of a thread set to Quiet, which never alerts. */
   quiet: Schema.optionalKey(Schema.Literal(true)),
 });

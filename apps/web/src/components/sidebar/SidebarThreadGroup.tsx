@@ -1,3 +1,4 @@
+import { useClientSettings } from "../../hooks/useSettings";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -103,6 +104,7 @@ const UNREAD_DONE_RANK = 6;
 function resolveHeadingStatus(
   members: readonly Thread[],
   localLastVisitedAtById: Readonly<Record<string, string>>,
+  onlyWhenNeeded: boolean,
 ) {
   let best: { status: ThreadListStatus; unread: boolean; goal: boolean; rank: number } | null =
     null;
@@ -111,7 +113,7 @@ function resolveHeadingStatus(
       thread.lastVisitedAt,
       localLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
     );
-    const row = { ...thread, lastVisitedAt };
+    const row = { ...thread, lastVisitedAt, onlyWhenNeeded };
     const status = resolveThreadListRowStatus(row);
     const unread = status === "ready" && hasUnseenCompletion(row);
     const rank =
@@ -314,8 +316,9 @@ export function SidebarThreadGroup(props: {
   const localLastVisitedAtById = useUiStateStore((state) =>
     collapsed ? state.threadLastVisitedAtById : null,
   );
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
   const headingStatus = localLastVisitedAtById
-    ? resolveHeadingStatus(members, localLastVisitedAtById)
+    ? resolveHeadingStatus(members, localLastVisitedAtById, onlyWhenNeeded)
     : null;
   const status = headingStatus
     ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })

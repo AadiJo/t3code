@@ -241,7 +241,7 @@ describe("native desktop notification delivery", () => {
       expect(runtime.badge).toHaveBeenLastCalledWith(0);
     }),
   );
-  it.effect("keeps quiet completions unread for Done and still counts what needs the user", () =>
+  it.effect("keeps quiet completions read and still counts what needs the user", () =>
     Effect.gen(function* () {
       const h = harness();
       yield* h.install();
@@ -256,10 +256,10 @@ describe("native desktop notification delivery", () => {
       expect(runtime.show).not.toHaveBeenCalled();
       expect(runtime.badge).toHaveBeenLastCalledWith(0);
       expect(decodeItems(yield* h.invoke(Channels.GET_NOTIFICATIONS_CHANNEL))).toMatchObject([
-        { kind: "completed", read: false },
+        { kind: "completed", read: true },
       ]);
       yield* sync(completed, false);
-      expect(runtime.badge).toHaveBeenLastCalledWith(1);
+      expect(runtime.badge).toHaveBeenLastCalledWith(0);
       for (const patch of [{ approval: true }, { input: true }, { turnState: "error" as const }]) {
         yield* sync({ turnId: "turn-2" });
         runtime.show.mockClear();
@@ -282,6 +282,9 @@ describe("native desktop notification delivery", () => {
       yield* h.sync(completed);
       expect(runtime.show).not.toHaveBeenCalled();
       expect(runtime.badge).toHaveBeenLastCalledWith(0);
+      expect(decodeItems(yield* h.invoke(Channels.GET_NOTIFICATIONS_CHANNEL))).toMatchObject([
+        { kind: "completed", read: true },
+      ]);
       yield* h.sync({ ...completed, input: true });
       expect(runtime.show).toHaveBeenCalledOnce();
       expect(runtime.badge).toHaveBeenLastCalledWith(1);

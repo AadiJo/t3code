@@ -15,7 +15,7 @@ export function resultDetail(threadTitle: string, summary: string | undefined): 
   return summary === threadTitle ? undefined : summary;
 }
 
-/** Whether an inbox item counts toward the bell, the app icon badge and system notifications. A quiet completion stays unread, so its thread still shows Done. */
+/** Whether an inbox item counts toward the bell, the app icon badge and system notifications. */
 export function isAlertingNotification(
   item: Pick<DesktopNotification, "kind" | "read" | "summary" | "quiet">,
   onlyWhenNeeded: boolean,

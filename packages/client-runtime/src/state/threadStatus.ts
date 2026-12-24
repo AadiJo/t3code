@@ -33,10 +33,14 @@ export type ThreadListStatusInput = Pick<
 
 export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRun"> & {
   readonly lastVisitedAt?: string | null | undefined;
+  readonly onlyWhenNeeded?: boolean | undefined;
   /** An unread desktop completion notification marks the thread unread on its own. */
   readonly hasUnreadCompletionNotification?: boolean | undefined;
   readonly source?:
-    | Pick<EnvironmentThreadShell["source"], "latestRunQuiet" | "resultAttention">
+    | Pick<
+        EnvironmentThreadShell["source"],
+        "latestRunQuiet" | "resultAttention" | "completionNotification"
+      >
     | undefined;
   readonly settledOverride?: EnvironmentThreadShell["settledOverride"] | undefined;
 };
@@ -56,6 +60,15 @@ export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolea
   if (Number.isNaN(completedAtMs)) return false;
   if (!thread.lastVisitedAt) return false;
   const lastVisitedAtMs = Date.parse(thread.lastVisitedAt);
+  // Mark unread deliberately rewinds the visit to one millisecond before the run ended.
+  // Keep silent successes read locally without visiting away a pending or late result.
+  if (
+    thread.latestRun?.status === "completed" &&
+    (thread.onlyWhenNeeded || thread.source?.completionNotification === "quiet") &&
+    lastVisitedAtMs !== completedAtMs - 1 &&
+    !unseenResultAttention(thread)
+  )
+    return false;
   if (Number.isNaN(lastVisitedAtMs)) return true;
   return completedAtMs > lastVisitedAtMs;
 }

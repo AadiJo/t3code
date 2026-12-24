@@ -5,6 +5,7 @@ import {
   type DesktopNotificationSnapshot,
   DesktopNotificationThread,
 } from "@t3tools/contracts";
+import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import * as Schema from "effect/Schema";
 
 const Signals = Schema.Struct({
@@ -84,6 +85,7 @@ export function reconcileNotifications(
     kind: DesktopNotificationKind,
     read: boolean,
     summary?: string,
+    manualUnread = false,
   ) => {
     const item: DesktopNotification = {
       id: `t3-work-${++sequence}`,
@@ -99,8 +101,12 @@ export function reconcileNotifications(
       ...(summary === undefined ? {} : { summary }),
       ...(kind === "completed" && thread.quiet ? { quiet: true as const } : {}),
     };
-    created.unshift(item);
-    return item;
+    const entry =
+      !manualUnread && !read && !isAlertingNotification(item, snapshot.onlyWhenNeeded)
+        ? { ...item, read: true, autoRead: true }
+        : item;
+    created.unshift(entry);
+    return entry;
   };
   const environments = new Set<string>(snapshot.environmentIds);
   const current = new Map(
@@ -142,13 +148,9 @@ export function reconcileNotifications(
       // stops (before the agent wakes) cannot replay it as new.
       if (kind === "completed" && thread.backgroundWorking) continue;
       const read = thread.onScreen || seenTurnEnd(thread, kind);
-      const item = create(
-        thread,
-        kind,
-        read,
-        kind === "completed" ? freshResult?.summary : undefined,
-      );
-      if (previous && !read) added.push(item);
+      const summary = kind === "completed" ? freshResult?.summary : undefined;
+      const item = create(thread, kind, read, summary);
+      if (previous && !item.read) added.push(item);
     }
     // The flag can arrive after its completion, which then becomes the result's notification.
     // Without one, the result gets its own: silently on first sight, like a pending question.
@@ -171,7 +173,7 @@ export function reconcileNotifications(
       if (existing) {
         flagged.set(existing.id, {
           summary: freshResult.summary,
-          read: existing.read || thread.onScreen,
+          read: (existing.read && !existing.autoRead) || thread.onScreen,
         });
       } else {
         const item = create(thread, "completed", thread.onScreen, freshResult.summary);
@@ -194,7 +196,7 @@ export function reconcileNotifications(
           item.threadId === thread.threadId,
       )
     )
-      create(thread, turnEnd, false);
+      create(thread, turnEnd, false, undefined, true);
   }
   let items = state.items.map((item) => {
     if (!environments.has(item.environmentId)) return item;
@@ -227,15 +229,18 @@ export function reconcileNotifications(
       !resolved && entry !== undefined && markedUnread(previous, entry.signals, item.kind);
     const read =
       !unread &&
-      (item.read ||
-        flag?.read === true ||
+      ((flag?.read ?? item.read) ||
         resolved ||
         (item.summary !== undefined && entry?.thread.result === null) ||
         (entry !== undefined && seenTurnEnd(entry.thread, item.kind)));
+    const clearAutoRead =
+      item.autoRead &&
+      (flag || unread || entry?.thread.readState === "seen" || entry?.thread.onScreen);
     const threadTitle = entry?.thread.threadTitle ?? item.threadTitle;
     const projectTitle = entry?.thread.projectTitle ?? item.projectTitle;
     const environmentTitle = entry?.thread.environmentTitle ?? item.environmentTitle;
     if (
+      !clearAutoRead &&
       resolved === item.resolved &&
       read === item.read &&
       flag === undefined &&
@@ -247,6 +252,7 @@ export function reconcileNotifications(
     changed = true;
     const updated: DesktopNotification = {
       ...item,
+      ...(clearAutoRead ? { autoRead: false } : {}),
       threadTitle,
       projectTitle,
       environmentTitle,

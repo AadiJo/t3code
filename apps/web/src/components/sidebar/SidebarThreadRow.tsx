@@ -1,3 +1,4 @@
+import { useClientSettings } from "../../hooks/useSettings";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -829,10 +830,12 @@ export function resolveSidebarThreadStatus(
   gt: ReturnType<typeof useGT>,
   /** An unread desktop completion notification marks the thread unread on its own. */
   hasUnreadCompletionNotification = false,
+  onlyWhenNeeded = false,
 ) {
   const isUnread = hasUnseenCompletion({
     ...thread,
     lastVisitedAt,
+    onlyWhenNeeded,
     hasUnreadCompletionNotification,
   });
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
@@ -1138,13 +1141,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     : null;
 
   // Historical threads stay read unless a new completion notification says otherwise.
-  const hasUnreadCompletionNotification = useUnreadDesktopCompletion(threadRef, sideChatParent);
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
+  const hasUnreadCompletionNotification = useUnreadDesktopCompletion(
+    threadRef,
+    sideChatParent,
+    onlyWhenNeeded,
+  );
   const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
     thread,
     lastVisitedAt,
     props.wokeAt,
     gt,
     hasUnreadCompletionNotification,
+    onlyWhenNeeded,
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
