@@ -1,3 +1,4 @@
+import { useClientSettings } from "../hooks/useSettings";
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import {
   scopeProjectRef,
@@ -1312,6 +1313,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
   );
   const threadStatus = resolveThreadStatusPill({
     thread: {
+      onlyWhenNeeded: useClientSettings((settings) => settings.notificationsOnlyWhenNeeded),
       ...thread,
       lastVisitedAt,
     },

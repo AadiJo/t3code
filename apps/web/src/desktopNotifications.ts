@@ -5,6 +5,7 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
+import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { create } from "zustand";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
@@ -40,10 +41,8 @@ export function hasUnreadDesktopCompletion(
 }
 
 /**
- * The server's read state for how the latest run ended, by the sidebar's Done
- * check without this desktop's notifications: `unread` is exactly when Done
- * shows. Servers without visit tracking omit `lastVisitedAt`, and a thread
- * never visited has none, so both are `unknown`.
+ * Keep server visits independent of device notification preferences. A silent
+ * completion must not acknowledge a result on another device.
  */
 export function latestRunReadState(thread: {
   readonly latestRun: { readonly completedAt: string | null } | null;
@@ -90,12 +89,14 @@ export function desktopTurnState(
 export function useUnreadDesktopCompletion(
   thread: ScopedThreadRef,
   parentOf: (thread: ScopedThreadRef) => string | null,
+  onlyWhenNeeded: boolean,
 ): boolean {
   return useDesktopNotifications((state) =>
     state.items.some(
       (item) =>
         item.kind === "completed" &&
-        !item.read &&
+        // Older clients kept silent completions unread in their saved inbox.
+        isAlertingNotification(item, onlyWhenNeeded) &&
         item.environmentId === thread.environmentId &&
         (item.threadId === thread.threadId ||
           parentOf({ environmentId: item.environmentId, threadId: item.threadId }) ===

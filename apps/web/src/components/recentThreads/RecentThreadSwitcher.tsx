@@ -1,3 +1,4 @@
+import { useClientSettings } from "../../hooks/useSettings";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   parseScopedThreadKey,
@@ -353,6 +354,7 @@ function RecentThreadRow(props: {
   readonly dispatch: Dispatch;
 }) {
   const { threadKey, index, view, dispatch } = props;
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
   const thread = useQuietThreadShell(parseScopedThreadKey(threadKey));
   const gt = useGT();
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
@@ -367,6 +369,8 @@ function RecentThreadRow(props: {
     resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
     threadWokeAt(thread, { now: view.now }),
     gt,
+    false,
+    onlyWhenNeeded,
   );
   const spoken = [
     thread.title,

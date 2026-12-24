@@ -105,6 +105,22 @@ function makeLatestRun(overrides?: {
 }
 
 describe("hasUnseenCompletion", () => {
+  it("suppresses Done for silent successes unless explicitly marked unread", () => {
+    const thread = { latestRun: makeLatestRun(), lastVisitedAt: "2026-03-09T10:00:00.000Z" };
+    expect(hasUnseenCompletion(thread)).toBe(true);
+    expect(hasUnseenCompletion({ ...thread, onlyWhenNeeded: true })).toBe(false);
+    expect(hasUnseenCompletion({ ...thread, source: { completionNotification: "quiet" } })).toBe(
+      false,
+    );
+    expect(
+      hasUnseenCompletion({
+        ...thread,
+        onlyWhenNeeded: true,
+        lastVisitedAt: "2026-03-09T10:04:59.999Z",
+      }),
+    ).toBe(true);
+  });
+
   it("shows Done for an unread completion notification without a recorded thread visit", () => {
     expect(
       hasUnseenCompletion({

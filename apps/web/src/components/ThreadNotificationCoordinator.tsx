@@ -204,7 +204,6 @@ export function startThreadNotifications(
       inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded,
     } = getClientSettings();
-    // Unlike upstream, this quiets toasts too; the thread still shows Done.
     if (
       kind === "completion" &&
       (thread.source.completionNotification === "quiet" ||

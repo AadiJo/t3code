@@ -733,7 +733,13 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         thread.lastVisitedAt,
         useUiStateStore.getState().threadLastVisitedAtById[scopedThreadKey(activeThreadRef)],
       );
-      if (hasUnseenCompletion({ ...thread, lastVisitedAt })) {
+      if (
+        hasUnseenCompletion({
+          ...thread,
+          lastVisitedAt,
+          onlyWhenNeeded: getClientSettings().notificationsOnlyWhenNeeded,
+        })
+      ) {
         const completedAt = thread.latestRun?.completedAt ?? thread.updatedAt;
         const visitedAt =
           Date.parse(thread.updatedAt) > Date.parse(completedAt) ? thread.updatedAt : completedAt;
