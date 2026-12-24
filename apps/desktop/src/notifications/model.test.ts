@@ -126,7 +126,30 @@ describe("results the user was asked to read", () => {
     expect(unread(newer.state)).toMatchObject([{ summary: "Newer" }]);
   });
 
-  it("restores a result silently on first sight, waits for background work and skips settled", () => {
+  it("alerts for a described result while background work runs, but holds a plain finish", () => {
+    const held = { ...completed, backgroundWorking: true };
+    const described = reconcileNotifications(baseline(), snapshot({ ...held, result }), now);
+    expect(described.added).toMatchObject([{ summary: result.summary }]);
+    const released = reconcileNotifications(
+      described.state,
+      snapshot({ ...completed, result }),
+      now,
+    );
+    expect(released.added).toEqual([]);
+    expect(unread(released.state)).toHaveLength(1);
+
+    const plain = { ...result, summary: held.threadTitle };
+    const waiting = reconcileNotifications(baseline(), snapshot({ ...held, result: plain }), now);
+    expect(waiting.added).toEqual([]);
+    const finished = reconcileNotifications(
+      waiting.state,
+      snapshot({ ...completed, result: plain }),
+      now,
+    );
+    expect(finished.added).toHaveLength(1);
+  });
+
+  it("restores a result silently on first sight and skips settled threads", () => {
     const first = reconcileNotifications(
       emptyNotificationState(),
       snapshot({ ...completed, result }),
@@ -134,15 +157,6 @@ describe("results the user was asked to read", () => {
     );
     expect(first.added).toEqual([]);
     expect(unread(first.state)).toMatchObject([{ summary: result.summary }]);
-
-    const held = reconcileNotifications(
-      baseline(),
-      snapshot({ ...completed, result, backgroundWorking: true }),
-      now,
-    );
-    expect(held.added).toEqual([]);
-    const released = reconcileNotifications(held.state, snapshot({ ...completed, result }), now);
-    expect(released.added).toMatchObject([{ summary: result.summary }]);
 
     const settled = reconcileNotifications(
       baseline(),

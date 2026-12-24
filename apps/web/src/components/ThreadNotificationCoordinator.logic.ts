@@ -17,7 +17,7 @@ export interface ThreadNotificationObservation {
   readonly completedAt: number | null;
   /** The latest run answers a background-work progress wake, like a Monitor line. */
   readonly backgroundWake: boolean;
-  /** The run whose result the user was asked to read and has not opened yet. */
+  /** The run whose result the user was asked to read and has not opened yet, once it may alert. */
   readonly result?: string | null;
 }
 
@@ -89,13 +89,19 @@ export function createThreadNotificationGate<Key>(
       key: Key,
       prior: ThreadNotificationObservation | undefined,
       next: ThreadNotificationObservation,
-      options: { readonly archived: boolean; readonly quiet: boolean; readonly snoozed: boolean },
+      options: {
+        readonly archived: boolean;
+        readonly quiet: boolean;
+        readonly snoozed: boolean;
+        /** Whether a result is quiet too, when background work alone quiets the completion. */
+        readonly quietResult?: boolean;
+      },
     ): void {
       // The grace survives updates that keep the wake's completion; anything else cancels it.
       const pending = releases.get(key);
       const silenced = options.archived || options.quiet || options.snoozed;
       // The flag can arrive after its completion, including during the grace.
-      const result = next.settled ? (next.result ?? null) : null;
+      const result = next.result ?? null;
       const freshResult = result !== null && results.get(key) !== result;
       if (freshResult) results.set(key, result);
       if (pending?.at === next.completedAt && !silenced && !freshResult) {
@@ -112,7 +118,12 @@ export function createThreadNotificationGate<Key>(
         return;
       }
       const at = next.completedAt;
-      if (freshResult && !silenced) {
+      if (
+        freshResult &&
+        !options.archived &&
+        !options.snoozed &&
+        !(options.quietResult ?? options.quiet)
+      ) {
         skip(key, at);
         notify(key, "result");
         return;

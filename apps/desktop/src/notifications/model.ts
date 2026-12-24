@@ -5,7 +5,10 @@ import {
   type DesktopNotificationSnapshot,
   DesktopNotificationThread,
 } from "@t3tools/contracts";
-import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
+import {
+  isAlertingNotification,
+  resultDetail,
+} from "@t3tools/client-runtime/state/thread-alert-kinds";
 import * as Schema from "effect/Schema";
 
 const Signals = Schema.Struct({
@@ -119,13 +122,15 @@ export function reconcileNotifications(
   );
   for (const [threadKey, { thread, signals }] of current) {
     const previous = observed[threadKey];
-    // A result waits for its turn end, like the completion it belongs to. A settled thread
-    // only records it.
+    // A result comes with its turn end. One the agent described alerts even while background work
+    // runs on, as the sidebar already shows it; a thread that alerts for every finish waits for
+    // the real one. A settled thread only records it.
     const freshResult =
       thread.result !== null &&
       thread.result.runId !== previous?.result &&
       signals.completed !== null &&
-      !thread.backgroundWorking
+      (!thread.backgroundWorking ||
+        resultDetail(thread.threadTitle, thread.result.summary) !== undefined)
         ? thread.result
         : null;
     const next = { ...signals, result: freshResult?.runId ?? previous?.result ?? null };

@@ -263,6 +263,22 @@ describe("thread notifications", () => {
     }
   });
 
+  it("alerts once for a described result while the agent waits on background work", async () => {
+    await using app = setup();
+    state.onlyWhenNeeded = true;
+    app.start();
+    using _timers = fakeTimers();
+    const completed = { completedAt: "2026-09-13T10:00:00.000Z", result: "Interim result" };
+    const background = [{ taskId: "ci", kind: "command" as const, awaited: true }];
+
+    app.show({ ...completed, background });
+    await app.waitOutGrace();
+    expect(state.add).toHaveBeenCalledOnce();
+    app.show(completed);
+    await app.waitOutGrace();
+    expect(state.add).toHaveBeenCalledOnce();
+  });
+
   it("leaves background macOS alerts to the desktop app but keeps the sound", async () => {
     await using app = setup({ focused: false });
     using _bridge = stubGlobal("desktopBridge", {
