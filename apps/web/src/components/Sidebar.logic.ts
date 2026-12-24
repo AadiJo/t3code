@@ -906,6 +906,7 @@ type ThreadStatusInput = Pick<
       >
     | undefined;
   blockedOnThreadWait?: boolean | undefined;
+  settledOverride?: SidebarThreadSummary["settledOverride"] | undefined;
   onlyWhenNeeded?: boolean;
   hasUnreadCompletionNotification?: boolean;
 };
@@ -1277,6 +1278,15 @@ export function resolveThreadStatusPill(input: {
 }): ThreadStatusPill | null {
   const { thread } = input;
 
+  if (unseenResultAttention(thread) !== null) {
+    return {
+      label: msg("Needs you"),
+      colorClass: "text-indigo-600 dark:text-indigo-300/90",
+      dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
+      pulse: false,
+    };
+  }
+
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return {
       label: msg("Pending Approval"),
@@ -1375,15 +1385,6 @@ export function resolveThreadStatusPill(input: {
       label: msg("Plan Ready"),
       colorClass: "text-violet-600 dark:text-violet-300/90",
       dotClass: "bg-violet-500 dark:bg-violet-300/90",
-      pulse: false,
-    };
-  }
-
-  if (unseenResultAttention(thread) !== null) {
-    return {
-      label: msg("Needs you"),
-      colorClass: "text-indigo-600 dark:text-indigo-300/90",
-      dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
       pulse: false,
     };
   }

@@ -7,6 +7,7 @@ import {
   toSortableTimestamp,
 } from "./threadSort.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
+import { unseenResultAttention } from "./threadStatus.ts";
 
 type WorkingThreadInput = Pick<
   EnvironmentThreadShell,
@@ -18,10 +19,18 @@ type WorkingThreadInput = Pick<
   | "latestRun"
   | "runtime"
   | "remoteWorking"
->;
+> & {
+  readonly source?: Pick<
+    EnvironmentThreadShell["source"],
+    "pendingRuntimeRequest" | "resultAttention"
+  >;
+  readonly lastVisitedAt?: string | null | undefined;
+  readonly settledOverride?: EnvironmentThreadShell["settledOverride"];
+};
 
 export function isThreadWorking(thread: WorkingThreadInput): boolean {
-  if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
+  if (thread.hasPendingApprovals || thread.hasPendingUserInput || unseenResultAttention(thread))
+    return false;
   if (thread.pendingSubagentRequest != null) return false;
   if (thread.remoteWorking) return true;
   if (!threadRuntimeIsActive(thread.runtime) && thread.runtime?.status !== "idle") return false;
@@ -346,6 +355,7 @@ export function createInboxReturnTracker() {
           completedAt =
             endedAt !== previous.endedAt ? endedAt : (previous.pending?.completedAt ?? null);
           const actionable =
+            unseenResultAttention(thread) !== null ||
             thread.hasPendingApprovals ||
             thread.hasPendingUserInput ||
             thread.pendingSubagentRequest != null ||

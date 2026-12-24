@@ -2,6 +2,7 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import {
   isThreadWorking as isSidebarThreadWorking,
+  createInboxReturnTracker,
   sortInboxThreadsByReturn,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import * as DateTime from "effect/DateTime";
@@ -10,6 +11,7 @@ import { AsyncResult } from "effect/reactivity";
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
+  resolveThreadListRowStatus,
   shouldRecedeThreadListRow,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
@@ -20,6 +22,7 @@ import {
   pinOrderKeyBetween,
   resolveSidebarSweepKeys,
   resolveThreadStatusPill,
+  resolveSidebarFolderDot,
   resolveSidebarDropTarget,
   sidebarMarkerId,
   planSidebarGroupMove,
@@ -481,6 +484,42 @@ describe("navigation after parking a thread", () => {
       ).toBe(expected);
     },
   );
+});
+
+describe("an unread result while work continues", () => {
+  it.each(["working", "waiting"] as const)("takes priority over %s until opened", (status) => {
+    const result = {
+      runId: RunId.make("earlier"),
+      completedAt: "2026-06-20T01:00:00.000Z",
+      summary: "Test results",
+    };
+    const busy = presentThreadShell(localEnvironmentId, {
+      ...makeThreadFixture().source,
+      status: "running",
+      activeRunId: RunId.make("later"),
+      latestRunId: RunId.make("later"),
+      lastVisitedAt: DateTime.makeUnsafe("2026-06-20T00:59:00.000Z"),
+    });
+    const thread = {
+      ...busy,
+      blockedOnThreadWait: status === "waiting",
+      source: { ...busy.source, resultAttention: result },
+    };
+    const tracker = createInboxReturnTracker();
+    tracker.observe([busy]);
+    expect(resolveThreadListStatus(thread)).toBe(status);
+    expect(resolveThreadListRowStatus(thread)).toBe("action");
+    expect(resolveThreadStatusPill({ thread })?.label).toBe("Needs you");
+    expect(resolveSidebarFolderDot([busy, thread])).toBe("attention");
+    expect(tracker.observe([thread]).isWorking(thread)).toBe(false);
+    const opened = { ...thread, lastVisitedAt: result.completedAt };
+    expect(resolveThreadListRowStatus(opened)).toBe(status);
+    expect(resolveThreadStatusPill({ thread: opened })?.label).toBe(
+      status === "working" ? "Working" : "Waiting",
+    );
+    expect(resolveSidebarFolderDot([opened])).toBe("working");
+    expect(tracker.observe([opened]).isWorking(opened)).toBe(true);
+  });
 });
 
 describe("unseen completion with background work", () => {

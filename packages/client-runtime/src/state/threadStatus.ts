@@ -137,17 +137,14 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   return "ready";
 }
 
-/**
- * Row status: a failure the user has already opened settles to ready, like Done. An idle thread
- * with a result to read needs the user until they open it.
- */
+/** Keep an unread result visible even when another run starts. Delivery uses the live status. */
 export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
+  if (unseenResultAttention(thread)) return "action";
   const status = resolveThreadListStatus(thread);
   // A runtime failure without a failed run has nothing to date it, so it stays.
   const seenFailure =
     status === "failed" && thread.latestRun?.status === "failed" && !hasUnseenRunFailure(thread);
-  if (status !== "ready" && !seenFailure) return status;
-  return unseenResultAttention(thread) === null ? "ready" : "action";
+  return seenFailure ? "ready" : status;
 }
 
 /** Whether a row steps back visually: it is busy, or it is read and has nothing new. */
