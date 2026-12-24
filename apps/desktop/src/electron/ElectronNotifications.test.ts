@@ -12,6 +12,7 @@ import {
   DEFAULT_CLIENT_SETTINGS,
   DesktopNotification as DesktopNotificationSchema,
   EnvironmentId,
+  RunId,
   ThreadId,
   type DesktopNotificationThread,
   type NotificationMode,
@@ -140,6 +141,7 @@ function harness(
     turnId: "turn",
     turnState: "running",
     completedAt: null,
+    result: null,
     approval: false,
     input: false,
     archived: false,
@@ -264,6 +266,35 @@ describe("native desktop notification delivery", () => {
         expect(runtime.show).toHaveBeenCalledOnce();
         expect(runtime.badge).toHaveBeenLastCalledWith(1);
       }
+    }),
+  );
+  it.effect("shows one banner for a flagged result and counts it on the Dock", () =>
+    Effect.gen(function* () {
+      const completed = {
+        turnState: "completed",
+        completedAt: "2026-09-11T20:00:00.000Z",
+      } as const;
+      const result = { runId: RunId.make("turn"), summary: "Drift is down 94%" };
+      for (const onlyWhenNeeded of [true, false]) {
+        const h = harness("win32");
+        yield* h.install();
+        const sync = (patch: Partial<DesktopNotificationThread>) =>
+          h.sync(patch, "notifications", true, onlyWhenNeeded);
+        yield* sync({});
+        yield* sync(completed);
+        expect(runtime.show).toHaveBeenCalledTimes(onlyWhenNeeded ? 0 : 1);
+        yield* sync({ ...completed, result });
+        yield* sync({ ...completed, result });
+        expect(runtime.show).toHaveBeenCalledOnce();
+        if (onlyWhenNeeded) expect(runtime.created[0]?.toastXml).toContain(result.summary);
+      }
+      const h = harness();
+      yield* h.install();
+      yield* h.sync({}, "notifications", true, true);
+      yield* h.sync({ ...completed, result }, "notifications", true, true);
+      expect(runtime.badge).toHaveBeenLastCalledWith(1);
+      yield* h.sync({ ...completed, readState: "seen" }, "notifications", true, true);
+      expect(runtime.badge).toHaveBeenLastCalledWith(0);
     }),
   );
   it.effect("persists reads, removes native entries, and prevents replay after restart", () =>

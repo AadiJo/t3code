@@ -3,7 +3,8 @@ import {
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
 
-export type ThreadNotificationKind = "input" | "completion";
+/** `result` is a finished run whose agent asked the user to read what it found. */
+export type ThreadNotificationKind = "input" | "completion" | "result";
 
 export interface ThreadNotificationObservation {
   /** Status and request key, or status and run without a request, while the thread needs attention. */
@@ -16,6 +17,8 @@ export interface ThreadNotificationObservation {
   readonly completedAt: number | null;
   /** The latest run answers a background-work progress wake, like a Monitor line. */
   readonly backgroundWake: boolean;
+  /** The run whose result the user was asked to read and has not opened yet. */
+  readonly result?: string | null;
 }
 
 /** Matches the push relay's completion confirmation: a final wake can start right after a progress wake. */
@@ -41,6 +44,8 @@ export function createThreadNotificationGate<Key>(
 ) {
   // The newest completion already notified, or deliberately skipped.
   const handled = new Map<Key, number>();
+  // The last run whose result was notified, or deliberately skipped.
+  const results = new Map<Key, string>();
   // Wake completions waiting out the grace, by completion time; no timer while paused.
   const releases = new Map<
     Key,
@@ -89,7 +94,11 @@ export function createThreadNotificationGate<Key>(
       // The grace survives updates that keep the wake's completion; anything else cancels it.
       const pending = releases.get(key);
       const silenced = options.archived || options.quiet || options.snoozed;
-      if (pending?.at === next.completedAt && !silenced) {
+      // The flag can arrive after its completion, including during the grace.
+      const result = next.settled ? (next.result ?? null) : null;
+      const freshResult = result !== null && results.get(key) !== result;
+      if (freshResult) results.set(key, result);
+      if (pending?.at === next.completedAt && !silenced && !freshResult) {
         if (pending.timer === undefined) release(key, pending.at);
         return;
       }
@@ -103,6 +112,11 @@ export function createThreadNotificationGate<Key>(
         return;
       }
       const at = next.completedAt;
+      if (freshResult && !silenced) {
+        skip(key, at);
+        notify(key, "result");
+        return;
+      }
       if (!next.settled || at === null || at <= (handled.get(key) ?? -Infinity)) return;
       if (next.backgroundWake) {
         release(key, at);
@@ -121,12 +135,14 @@ export function createThreadNotificationGate<Key>(
     /** Forgets threads that left the snapshot. */
     retain(keys: ReadonlySet<Key>): void {
       for (const key of handled.keys()) if (!keys.has(key)) handled.delete(key);
+      for (const key of results.keys()) if (!keys.has(key)) results.delete(key);
       for (const key of releases.keys()) if (!keys.has(key)) cancel(key);
       for (const key of attended.keys()) if (!keys.has(key)) attended.delete(key);
     },
     clear(): void {
       for (const key of releases.keys()) cancel(key);
       handled.clear();
+      results.clear();
       attended.clear();
     },
   };

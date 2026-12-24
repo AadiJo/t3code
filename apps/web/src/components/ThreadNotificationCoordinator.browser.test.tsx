@@ -76,6 +76,7 @@ interface ThreadInput {
   readonly runId?: string;
   readonly completedAt?: string | null;
   readonly settled?: boolean;
+  readonly result?: string;
   readonly background?: ReadonlyArray<{
     taskId: string;
     kind: "command" | "monitor";
@@ -115,6 +116,9 @@ function threadShell(input: ThreadInput) {
     latestRunRequestedAt: SHELL_NOW,
     latestRunStartedAt: SHELL_NOW,
     latestRunCompletedAt: completedAt ? DateTime.makeUnsafe(completedAt) : undefined,
+    ...(input.result && completedAt
+      ? { resultAttention: { runId: input.runId ?? "run-1", summary: input.result, completedAt } }
+      : {}),
     archivedAt: null,
     settledOverride: input.settled ? "settled" : null,
     settledAt: null,
@@ -233,6 +237,30 @@ describe("thread notifications", () => {
     app.show({ completedAt: "2026-09-13T10:00:00.000Z" });
     await app.waitOutGrace();
     expect(state.add).not.toHaveBeenCalled();
+  });
+
+  it("alerts once for a result to read, also when the flag follows its completion", async () => {
+    for (const onlyWhenNeeded of [true, false]) {
+      await using app = setup();
+      state.onlyWhenNeeded = onlyWhenNeeded;
+      app.start();
+      using _timers = fakeTimers();
+      const completed = { completedAt: "2026-09-13T10:00:00.000Z" };
+
+      app.show(completed);
+      await app.waitOutGrace();
+      expect(state.add).toHaveBeenCalledTimes(onlyWhenNeeded ? 0 : 1);
+      app.show({ ...completed, result: "Drift is down 94%" });
+      await app.waitOutGrace();
+      app.show({ ...completed, result: "Drift is down 94%" });
+      await app.waitOutGrace();
+      expect(state.add).toHaveBeenCalledOnce();
+      if (onlyWhenNeeded) {
+        expect(state.add).toHaveBeenCalledWith(
+          expect.objectContaining({ description: "Fix the login form: Drift is down 94%" }),
+        );
+      }
+    }
   });
 
   it("leaves background macOS alerts to the desktop app but keeps the sound", async () => {

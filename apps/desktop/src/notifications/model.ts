@@ -14,6 +14,9 @@ const Signals = Schema.Struct({
   completed: Schema.NullOr(Schema.String),
   // The thread's read state when last observed. Optional for state saved before it existed.
   readState: Schema.optionalKey(DesktopNotificationThread.fields.readState),
+  // The last run whose result was announced. It outlives the flag, so a reconnect or a
+  // mark-unread cannot announce the run again.
+  result: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export const NotificationState = Schema.Struct({
   sequence: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -73,11 +76,14 @@ export function reconcileNotifications(
   let sequence = state.sequence;
   let changed = false;
   const added: DesktopNotification[] = [];
+  // Completions already in the inbox whose agent has since asked the user to read the result.
+  const flagged = new Map<string, { summary: string; read: boolean }>();
   const created: DesktopNotification[] = [];
   const create = (
     thread: DesktopNotificationThread,
     kind: DesktopNotificationKind,
     read: boolean,
+    summary?: string,
   ) => {
     const item: DesktopNotification = {
       id: `t3-work-${++sequence}`,
@@ -90,6 +96,7 @@ export function reconcileNotifications(
       createdAt: now,
       read,
       resolved: false,
+      ...(summary === undefined ? {} : { summary }),
     };
     created.unshift(item);
     return item;
@@ -103,11 +110,22 @@ export function reconcileNotifications(
         { thread, signals: signals(thread) },
       ]),
   );
-  for (const [threadKey, { thread, signals: next }] of current) {
+  for (const [threadKey, { thread, signals }] of current) {
     const previous = observed[threadKey];
+    // A result waits for its turn end, like the completion it belongs to. A settled thread
+    // only records it.
+    const freshResult =
+      thread.result !== null &&
+      thread.result.runId !== previous?.result &&
+      signals.completed !== null &&
+      !thread.backgroundWorking
+        ? thread.result
+        : null;
+    const next = { ...signals, result: freshResult?.runId ?? previous?.result ?? null };
     if (
       !previous ||
       next.readState !== previous.readState ||
+      freshResult !== null ||
       kinds.some((kind) => next[kind] !== previous[kind])
     )
       changed = true;
@@ -123,8 +141,41 @@ export function reconcileNotifications(
       // stops (before the agent wakes) cannot replay it as new.
       if (kind === "completed" && thread.backgroundWorking) continue;
       const read = thread.onScreen || seenTurnEnd(thread, kind);
-      const item = create(thread, kind, read);
+      const item = create(
+        thread,
+        kind,
+        read,
+        kind === "completed" ? freshResult?.summary : undefined,
+      );
       if (previous && !read) added.push(item);
+    }
+    // The flag can arrive after its completion, which then becomes the result's notification.
+    // Without one, the result gets its own: silently on first sight, like a pending question.
+    if (
+      freshResult !== null &&
+      !created.some(
+        (item) =>
+          item.summary !== undefined &&
+          item.environmentId === thread.environmentId &&
+          item.threadId === thread.threadId,
+      )
+    ) {
+      const existing = state.items.find(
+        (item) =>
+          !item.resolved &&
+          item.kind === "completed" &&
+          item.environmentId === thread.environmentId &&
+          item.threadId === thread.threadId,
+      );
+      if (existing) {
+        flagged.set(existing.id, {
+          summary: freshResult.summary,
+          read: existing.read || thread.onScreen,
+        });
+      } else {
+        const item = create(thread, "completed", thread.onScreen, freshResult.summary);
+        if (previous && !item.read) added.push(item);
+      }
     }
     // A mark-unread brings the turn end's notification back (below). Without
     // one (pruned history, or a turn that ended before this app ran), a silent
@@ -149,6 +200,15 @@ export function reconcileNotifications(
     const threadKey = key(item.environmentId, item.threadId);
     const entry = current.get(threadKey);
     const previous = state.observed[threadKey];
+    const flag = flagged.get(item.id);
+    // A result stays until it is opened, even while the agent works on.
+    const waitsForReader =
+      item.summary !== undefined &&
+      entry !== undefined &&
+      entry.thread.result !== null &&
+      entry.thread.result.runId === previous?.result;
+    const supersededResult =
+      item.summary !== undefined && observed[threadKey]?.result !== previous?.result;
     // Settling or snoozing a thread is the user setting it aside, so its
     // pending notifications are read. A snooze still observes new signals:
     // anything that wakes the thread early arrives as a fresh notification.
@@ -157,34 +217,44 @@ export function reconcileNotifications(
       !entry ||
       entry.thread.settled ||
       entry.thread.snoozed ||
-      entry.signals[item.kind] === null ||
-      (previous !== undefined && entry.signals[item.kind] !== previous[item.kind]);
+      supersededResult ||
+      (!waitsForReader &&
+        (entry.signals[item.kind] === null ||
+          (previous !== undefined && entry.signals[item.kind] !== previous[item.kind])));
     // The badge returns; the banner does not, because nothing is added.
     const unread =
       !resolved && entry !== undefined && markedUnread(previous, entry.signals, item.kind);
     const read =
       !unread &&
-      (item.read || resolved || (entry !== undefined && seenTurnEnd(entry.thread, item.kind)));
+      (item.read ||
+        flag?.read === true ||
+        resolved ||
+        (item.summary !== undefined && entry?.thread.result === null) ||
+        (entry !== undefined && seenTurnEnd(entry.thread, item.kind)));
     const threadTitle = entry?.thread.threadTitle ?? item.threadTitle;
     const projectTitle = entry?.thread.projectTitle ?? item.projectTitle;
     const environmentTitle = entry?.thread.environmentTitle ?? item.environmentTitle;
     if (
       resolved === item.resolved &&
       read === item.read &&
+      flag === undefined &&
       threadTitle === item.threadTitle &&
       projectTitle === item.projectTitle &&
       environmentTitle === item.environmentTitle
     )
       return item;
     changed = true;
-    return {
+    const updated: DesktopNotification = {
       ...item,
       threadTitle,
       projectTitle,
       environmentTitle,
       resolved,
       read,
+      ...(flag === undefined ? {} : { summary: flag.summary }),
     };
+    if (flag !== undefined && !read) added.push(updated);
+    return updated;
   });
   items = [...created, ...items];
   // Bound retained history, without dropping unread attention items.

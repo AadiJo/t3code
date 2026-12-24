@@ -151,10 +151,10 @@ export function SidebarNotifications() {
                     />
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-medium">{item.threadTitle}</span>
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="line-clamp-2 text-xs text-muted-foreground">
                         {item.resolved
                           ? gt`${{ title: kindTitles[item.kind] }} · Resolved`
-                          : kindTitles[item.kind]}
+                          : (item.summary ?? kindTitles[item.kind])}
                       </span>
                       <span className="block truncate text-2xs text-muted-foreground">
                         {item.projectTitle} · {item.environmentTitle}

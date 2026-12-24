@@ -31,6 +31,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import {
   resolveThreadListStatus,
   resolveThreadRequest,
+  unseenResultAttention,
 } from "@t3tools/client-runtime/state/thread-status";
 import { setInboxBadge } from "../../threadNotifications";
 
@@ -89,6 +90,7 @@ function EnvironmentNotifications({
           askedInSideChat.has(rawThread.id) ? null : (subagentRequests.get(rawThread.id) ?? null),
         );
         const status = resolveThreadListStatus(thread);
+        const result = unseenResultAttention(thread);
         const turnState = desktopTurnState(thread.latestRun, status);
         return [
           {
@@ -100,6 +102,7 @@ function EnvironmentNotifications({
             turnId: thread.latestRun?.runId ?? null,
             turnState,
             completedAt: turnState === "completed" ? (thread.latestRun?.completedAt ?? null) : null,
+            result: result && { runId: result.runId, summary: result.summary },
             approval: thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval",
             input: thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input",
             archived: thread.archivedAt !== null,

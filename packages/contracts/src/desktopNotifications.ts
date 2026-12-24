@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { EnvironmentId, ThreadId } from "./baseSchemas.ts";
+import { EnvironmentId, RunId, ThreadId } from "./baseSchemas.ts";
 import { NotificationMode } from "./settings.ts";
 
 export const DesktopNotificationKind = Schema.Literals([
@@ -21,6 +21,8 @@ export const DesktopNotification = Schema.Struct({
   createdAt: Schema.String,
   read: Schema.Boolean,
   resolved: Schema.Boolean,
+  /** On a completion whose agent asked the user to read the result: what it found. */
+  summary: Schema.optionalKey(Schema.String),
 });
 export type DesktopNotification = typeof DesktopNotification.Type;
 
@@ -33,6 +35,8 @@ export const DesktopNotificationThread = Schema.Struct({
   turnId: Schema.NullOr(Schema.String),
   turnState: Schema.NullOr(Schema.Literals(["running", "interrupted", "completed", "error"])),
   completedAt: Schema.NullOr(Schema.String),
+  /** A finished run's result the user was asked to read and has not opened yet. */
+  result: Schema.NullOr(Schema.Struct({ runId: RunId, summary: Schema.String })),
   approval: Schema.Boolean,
   input: Schema.Boolean,
   archived: Schema.Boolean,

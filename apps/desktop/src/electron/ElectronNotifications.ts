@@ -240,10 +240,18 @@ export const installElectronNotifications = Effect.fn("desktop.notifications.ins
               )
                 return;
               for (const item of result.added) {
+                // A result flagged after its completion already showed a banner adds no second one.
+                if (native.has(item.id)) continue;
                 if (focused() || !isAlertingNotification(item, onlyWhenNeeded)) continue;
                 if (!Notification.isSupported()) continue;
-                const title = desktopNotificationTitles[item.kind];
-                const lines = [item.threadTitle, `${item.projectTitle} · ${item.environmentTitle}`];
+                const title =
+                  item.summary === undefined
+                    ? desktopNotificationTitles[item.kind]
+                    : "Result ready";
+                const lines = [
+                  item.threadTitle,
+                  item.summary ?? `${item.projectTitle} · ${item.environmentTitle}`,
+                ];
                 const notification = new Notification({
                   id: item.id,
                   groupId: "t3-work",

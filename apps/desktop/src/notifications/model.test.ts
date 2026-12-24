@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ThreadId, type DesktopNotificationThread } from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId, type DesktopNotificationThread } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import {
   emptyNotificationState,
@@ -20,6 +20,7 @@ const thread = (patch: Partial<DesktopNotificationThread> = {}): DesktopNotifica
   turnId: "turn-1",
   turnState: "running",
   completedAt: null,
+  result: null,
   approval: false,
   input: false,
   archived: false,
@@ -39,6 +40,92 @@ const snapshot = (...threads: DesktopNotificationThread[]) => ({
 });
 const baseline = () =>
   reconcileNotifications(emptyNotificationState(), snapshot(thread()), now).state;
+
+describe("results the user was asked to read", () => {
+  const result = { runId: RunId.make("turn-1"), summary: "Drift is down 94%" };
+  const completed = thread({ turnState: "completed", completedAt: now, readState: "unread" });
+  const unread = (state: NotificationState) => state.items.filter((item) => !item.read);
+
+  it("alerts once per run, whether the flag comes with the completion or after it", () => {
+    const together = reconcileNotifications(baseline(), snapshot({ ...completed, result }), now);
+    expect(together.added).toMatchObject([{ kind: "completed", summary: result.summary }]);
+    expect(together.state.items).toHaveLength(1);
+
+    const first = reconcileNotifications(baseline(), snapshot(completed), now);
+    expect(first.added[0]?.summary).toBeUndefined();
+    const later = reconcileNotifications(first.state, snapshot({ ...completed, result }), now);
+    expect(later.added).toMatchObject([{ id: first.added[0]!.id, summary: result.summary }]);
+    expect(later.state.items).toHaveLength(1);
+    for (const state of [together.state, later.state]) {
+      const replay = reconcileNotifications(state, snapshot({ ...completed, result }), now);
+      expect(replay.added).toEqual([]);
+      expect(replay.state).toBe(state);
+    }
+  });
+
+  it("clears on a visit, and a mark-unread or a dropped flag cannot announce the run again", () => {
+    const flagged = reconcileNotifications(baseline(), snapshot({ ...completed, result }), now);
+    const visited = reconcileNotifications(
+      flagged.state,
+      snapshot({ ...completed, readState: "seen" }),
+      now,
+    );
+    expect(unread(visited.state)).toEqual([]);
+    const marked = reconcileNotifications(visited.state, snapshot({ ...completed, result }), now);
+    expect(marked.added).toEqual([]);
+    expect(unread(marked.state)).toMatchObject([{ summary: result.summary }]);
+  });
+
+  it("keeps waiting while the agent works on and gives way to a newer result", () => {
+    const flagged = reconcileNotifications(baseline(), snapshot({ ...completed, result }), now);
+    const working = reconcileNotifications(
+      flagged.state,
+      snapshot(thread({ turnId: "turn-2", result })),
+      now,
+    );
+    expect(working.added).toEqual([]);
+    expect(unread(working.state)).toMatchObject([{ summary: result.summary, resolved: false }]);
+    const newer = reconcileNotifications(
+      working.state,
+      snapshot({
+        ...completed,
+        turnId: "turn-2",
+        completedAt: "2026-09-11T21:00:00.000Z",
+        result: { runId: RunId.make("turn-2"), summary: "Newer" },
+      }),
+      now,
+    );
+    expect(newer.added).toMatchObject([{ summary: "Newer" }]);
+    expect(unread(newer.state)).toMatchObject([{ summary: "Newer" }]);
+  });
+
+  it("restores a result silently on first sight, waits for background work and skips settled", () => {
+    const first = reconcileNotifications(
+      emptyNotificationState(),
+      snapshot({ ...completed, result }),
+      now,
+    );
+    expect(first.added).toEqual([]);
+    expect(unread(first.state)).toMatchObject([{ summary: result.summary }]);
+
+    const held = reconcileNotifications(
+      baseline(),
+      snapshot({ ...completed, result, backgroundWorking: true }),
+      now,
+    );
+    expect(held.added).toEqual([]);
+    const released = reconcileNotifications(held.state, snapshot({ ...completed, result }), now);
+    expect(released.added).toMatchObject([{ summary: result.summary }]);
+
+    const settled = reconcileNotifications(
+      baseline(),
+      snapshot({ ...completed, result, settled: true }),
+      now,
+    );
+    const reopened = reconcileNotifications(settled.state, snapshot({ ...completed, result }), now);
+    expect([...settled.added, ...reopened.added]).toEqual([]);
+  });
+});
 
 describe("desktop notification lifecycle", () => {
   it("silently records completions during settlement and does not replay them on reopen", () => {
