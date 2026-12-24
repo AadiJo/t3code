@@ -386,6 +386,7 @@ export function startThreadNotifications(
       // A completion seen while waiting is remembered without an alert, so the moment
       // that work stops (before the agent wakes and continues) cannot announce it.
       const waiting = status === "waiting";
+      const result = unseenResultAttention(thread);
       const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
       const completedAt = Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
 
@@ -400,7 +401,11 @@ export function startThreadNotifications(
         settled,
         completedAt: settled || (waiting && completed) ? completedAt : null,
         backgroundWake: rawThread.latestRunBackgroundWake === true,
-        result: unseenResultAttention(thread)?.runId ?? null,
+        result:
+          result &&
+          (settled || (waiting && completed && resultDetail(thread.title, result.summary)))
+            ? result.runId
+            : null,
       };
       next.set(thread.id, state);
       changed.push([prior, state]);
@@ -411,14 +416,15 @@ export function startThreadNotifications(
     entry.gate.retain(new Set(next.keys()));
     const now = Date.now();
     for (const [prior, state] of changed) {
+      const quietResult =
+        state.raw.latestRunStopRequested === true ||
+        state.raw.latestRunQuiet === true ||
+        !inProjectScope(environmentId, state.thread);
       entry.gate.observe(state.thread.id, prior, state, {
         // Memory is recorded first, so reopening a settled thread stays silent.
         archived: state.thread.archivedAt !== null || state.thread.settledOverride === "settled",
-        quiet:
-          state.raw.latestRunStopRequested === true ||
-          state.raw.latestRunQuiet === true ||
-          state.waiting ||
-          !inProjectScope(environmentId, state.thread),
+        quiet: quietResult || state.waiting,
+        quietResult,
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }
