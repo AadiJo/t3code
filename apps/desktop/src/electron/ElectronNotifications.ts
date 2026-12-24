@@ -6,7 +6,10 @@ import {
   DesktopNotificationSnapshot,
   desktopNotificationTitles,
 } from "@t3tools/contracts";
-import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
+import {
+  isAlertingNotification,
+  resultDetail,
+} from "@t3tools/client-runtime/state/thread-alert-kinds";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -245,12 +248,13 @@ export const installElectronNotifications = Effect.fn("desktop.notifications.ins
                 if (focused() || !isAlertingNotification(item, onlyWhenNeeded)) continue;
                 if (!Notification.isSupported()) continue;
                 const title =
-                  item.summary === undefined
+                  resultDetail(item.threadTitle, item.summary) === undefined
                     ? desktopNotificationTitles[item.kind]
                     : "Result ready";
                 const lines = [
                   item.threadTitle,
-                  item.summary ?? `${item.projectTitle} · ${item.environmentTitle}`,
+                  resultDetail(item.threadTitle, item.summary) ??
+                    `${item.projectTitle} · ${item.environmentTitle}`,
                 ];
                 const notification = new Notification({
                   id: item.id,
