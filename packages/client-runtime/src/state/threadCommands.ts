@@ -260,6 +260,11 @@ export function createThreadEnvironmentAtoms<R, E>(
     unpin: threadCommand("unpin", unpinThread),
     reorderPin: threadCommand("reorder-pin", reorderPinnedThread),
     setAutoSettle: threadCommand("set-auto-settle", setThreadAutoSettle),
+    setCompletionNotification: threadCommand(
+      "set-completion-notification",
+      (input: Required<Pick<UpdateThreadMetadataInput, "threadId" | "completionNotification">>) =>
+        updateThreadMetadata(input),
+    ),
     reorderActive: threadCommand("reorder-active", reorderActiveThread),
     visit: threadCommand("visit", visitThread),
     markUnread: threadCommand("mark-unread", markThreadUnread),
@@ -424,6 +429,10 @@ export function createThreadEnvironmentAtoms<R, E>(
       "snooze",
     ),
     setAutoSettle: optimistic.wrap(commands.setAutoSettle, ThreadShellUpdates.setAutoSettle),
+    setCompletionNotification: optimistic.wrap(
+      commands.setCompletionNotification,
+      ThreadShellUpdates.setCompletionNotification,
+    ),
     pin: optimistic.wrap(commands.pin, ThreadShellUpdates.pin),
     unpin: optimistic.wrap(commands.unpin, () => ThreadShellUpdates.unpin),
     reorderPin: optimistic.wrap(commands.reorderPin, ThreadShellUpdates.reorderPin),

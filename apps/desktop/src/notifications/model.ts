@@ -97,6 +97,7 @@ export function reconcileNotifications(
       read,
       resolved: false,
       ...(summary === undefined ? {} : { summary }),
+      ...(kind === "completed" && thread.quiet ? { quiet: true as const } : {}),
     };
     created.unshift(item);
     return item;

@@ -21,6 +21,7 @@ const thread = (patch: Partial<DesktopNotificationThread> = {}): DesktopNotifica
   turnState: "running",
   completedAt: null,
   result: null,
+  quiet: false,
   approval: false,
   input: false,
   archived: false,

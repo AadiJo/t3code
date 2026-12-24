@@ -23,6 +23,8 @@ export const DesktopNotification = Schema.Struct({
   resolved: Schema.Boolean,
   /** On a completion whose agent asked the user to read the result: what it found. */
   summary: Schema.optionalKey(Schema.String),
+  /** On a completion of a thread set to Quiet, which never alerts. */
+  quiet: Schema.optionalKey(Schema.Literal(true)),
 });
 export type DesktopNotification = typeof DesktopNotification.Type;
 
@@ -37,6 +39,8 @@ export const DesktopNotificationThread = Schema.Struct({
   completedAt: Schema.NullOr(Schema.String),
   /** A finished run's result the user was asked to read and has not opened yet. */
   result: Schema.NullOr(Schema.Struct({ runId: RunId, summary: Schema.String })),
+  /** The thread is set to keep its finished turns quiet. */
+  quiet: Schema.Boolean,
   approval: Schema.Boolean,
   input: Schema.Boolean,
   archived: Schema.Boolean,

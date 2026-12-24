@@ -12,13 +12,13 @@ export function resolveThreadAlertKinds(onlyWhenNeeded: boolean) {
 
 /** Whether an inbox item counts toward the bell, the app icon badge and system notifications. A quiet completion stays unread, so its thread still shows Done. */
 export function isAlertingNotification(
-  item: Pick<DesktopNotification, "kind" | "read" | "summary">,
+  item: Pick<DesktopNotification, "kind" | "read" | "summary" | "quiet">,
   onlyWhenNeeded: boolean,
 ): boolean {
   return (
     !item.read &&
     (item.kind !== "completed" ||
       item.summary !== undefined ||
-      resolveThreadAlertKinds(onlyWhenNeeded).notifyOnCompletion)
+      (item.quiet !== true && resolveThreadAlertKinds(onlyWhenNeeded).notifyOnCompletion))
   );
 }

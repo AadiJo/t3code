@@ -1,4 +1,9 @@
-import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
+import type {
+  ContextMenuItem,
+  KeybindingCommand,
+  ThreadCompletionNotification,
+  ThreadGroup,
+} from "@t3tools/contracts";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
@@ -17,6 +22,8 @@ export type ThreadActionMenuId =
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
+  | "notifications"
+  | `notifications:${ThreadCompletionNotification}`
   | "snooze"
   | `snooze:${string}`
   | "unsnooze"
@@ -118,6 +125,7 @@ export interface ThreadActionMenuState {
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
+  readonly completionNotification: ThreadCompletionNotification;
   readonly isSnoozed: boolean;
   readonly canSnoozeNow: boolean;
   readonly isRegeneratingTitle: boolean;
@@ -128,6 +136,7 @@ export interface ThreadActionMenuState {
   readonly supports: {
     readonly settlement: boolean;
     readonly autoSettleOptOut: boolean;
+    readonly completionNotification: boolean;
     readonly snooze: boolean;
     readonly pinning: boolean;
     readonly titleRegeneration: boolean;
@@ -145,14 +154,17 @@ export interface ThreadActionMenuState {
 }
 
 /**
- * The sidebar row menu leaves out header-only actions such as Find and Auto-settle. Group choices
- * open the group dialog, which lists the groups itself.
+ * The sidebar row menu leaves out header-only actions such as Find, Auto-settle and Notifications.
+ * Group choices open the group dialog, which lists the groups itself.
  */
 export type SidebarThreadMenuState = Omit<
   ThreadActionMenuState,
-  "canFind" | "autoSettleEnabled" | "groups" | "supports"
+  "canFind" | "autoSettleEnabled" | "completionNotification" | "groups" | "supports"
 > & {
-  readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
+  readonly supports: Omit<
+    ThreadActionMenuState["supports"],
+    "autoSettleOptOut" | "completionNotification"
+  >;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
 };
@@ -677,6 +689,27 @@ export function buildThreadActionMenuItems(
                 checked: !state.autoSettleEnabled,
               },
             ],
+          },
+        ]
+      : []),
+    ...(state.supports.completionNotification
+      ? [
+          {
+            id: "notifications" as const,
+            label: resolve(msg("Notifications")),
+            icon: "bell",
+            children: (
+              [
+                ["auto", msg({ context: "thread notifications: the agent decides" })`Auto`],
+                ["next", msg("Notify next")],
+                ["always", msg({ context: "thread notifications: every finished turn" })`Always`],
+                ["quiet", msg({ context: "thread notifications: no finished turn" })`Quiet`],
+              ] as const
+            ).map(([mode, label]) => ({
+              id: `notifications:${mode}` as const,
+              label: resolve(label),
+              checked: state.completionNotification === mode,
+            })),
           },
         ]
       : []),

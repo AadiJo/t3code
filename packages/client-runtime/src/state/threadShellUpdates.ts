@@ -77,6 +77,10 @@ export const setAutoSettle =
     autoSettleDisabledAt: input.enabled ? null : (thread.autoSettleDisabledAt ?? now),
   });
 
+export const setCompletionNotification =
+  (input: Required<Pick<UpdateThreadMetadataInput, "completionNotification">>): ThreadShellUpdate =>
+  (thread) => ({ ...thread, completionNotification: input.completionNotification });
+
 export const pin =
   (input: Pick<PinThreadInput, "orderKey">): ThreadShellUpdate =>
   (thread, now) => ({
