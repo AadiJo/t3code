@@ -204,7 +204,8 @@ export function startThreadNotifications(
     // Unlike upstream, this quiets toasts too; the thread still shows Done.
     if (
       kind === "completion" &&
-      !resolveThreadAlertKinds(notificationsOnlyWhenNeeded).notifyOnCompletion
+      (thread.source.completionNotification === "quiet" ||
+        !resolveThreadAlertKinds(notificationsOnlyWhenNeeded).notifyOnCompletion)
     )
       return;
     const threadRef = { environmentId, threadId: thread.id };

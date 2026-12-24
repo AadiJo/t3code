@@ -142,6 +142,7 @@ function harness(
     turnState: "running",
     completedAt: null,
     result: null,
+    quiet: false,
     approval: false,
     input: false,
     archived: false,
@@ -266,6 +267,24 @@ describe("native desktop notification delivery", () => {
         expect(runtime.show).toHaveBeenCalledOnce();
         expect(runtime.badge).toHaveBeenLastCalledWith(1);
       }
+    }),
+  );
+  it.effect("keeps a Quiet thread's finished turns silent even when every finish alerts", () =>
+    Effect.gen(function* () {
+      const h = harness();
+      yield* h.install();
+      const completed = {
+        quiet: true,
+        turnState: "completed",
+        completedAt: "2026-09-11T20:00:00.000Z",
+      } as const;
+      yield* h.sync();
+      yield* h.sync(completed);
+      expect(runtime.show).not.toHaveBeenCalled();
+      expect(runtime.badge).toHaveBeenLastCalledWith(0);
+      yield* h.sync({ ...completed, input: true });
+      expect(runtime.show).toHaveBeenCalledOnce();
+      expect(runtime.badge).toHaveBeenLastCalledWith(1);
     }),
   );
   it.effect("shows one banner for a flagged result and counts it on the Dock", () =>

@@ -20,6 +20,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   type ContextMenuSource,
+  ThreadCompletionNotification,
 } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
@@ -49,6 +50,7 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
+  readEnvironmentSupportsCompletionNotification,
   readProjects,
   readThreadShell,
 } from "../state/entities";
@@ -110,6 +112,10 @@ export function useThreadActionMenu(input: {
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
+  const setCompletionNotification = useOrchestrationCommand(
+    threadEnvironment.setCompletionNotification,
+    { reportFailure: false },
+  );
   const handleNewThread = useNewThreadHandler();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -140,6 +146,9 @@ export function useThreadActionMenu(input: {
     const supports = {
       settlement: configLoaded,
       autoSettleOptOut: readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
+      completionNotification: readEnvironmentSupportsCompletionNotification(
+        threadRef.environmentId,
+      ),
       snooze: configLoaded,
       pinning: configLoaded,
       titleRegeneration: configLoaded,
@@ -163,6 +172,7 @@ export function useThreadActionMenu(input: {
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
+        completionNotification: thread.source.completionNotification ?? "auto",
         isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
         canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
         isRegeneratingTitle,
@@ -231,6 +241,19 @@ export function useThreadActionMenu(input: {
           failureToast(title, squashAtomCommandFailure(result), m);
         }
       };
+      if (action.startsWith("notifications:")) {
+        const mode = ThreadCompletionNotification.literals.find(
+          (candidate) => action === `notifications:${candidate}`,
+        );
+        if (mode === undefined) return;
+        await reportFailure(m(msg("Failed to update notifications")), () =>
+          setCompletionNotification({
+            environmentId: threadRef.environmentId,
+            input: { threadId: threadRef.threadId, completionNotification: mode },
+          }),
+        );
+        return;
+      }
       switch (action) {
         case "group":
           openThreadGroupDialog({ kind: "add", threads: [thread] });

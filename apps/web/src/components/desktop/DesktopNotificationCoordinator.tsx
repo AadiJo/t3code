@@ -103,6 +103,7 @@ function EnvironmentNotifications({
             turnState,
             completedAt: turnState === "completed" ? (thread.latestRun?.completedAt ?? null) : null,
             result: result && { runId: result.runId, summary: result.summary },
+            quiet: rawThread.completionNotification === "quiet",
             approval: thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval",
             input: thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input",
             archived: thread.archivedAt !== null,
