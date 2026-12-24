@@ -35,7 +35,10 @@ export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRu
   readonly lastVisitedAt?: string | null | undefined;
   /** An unread desktop completion notification marks the thread unread on its own. */
   readonly hasUnreadCompletionNotification?: boolean | undefined;
-  readonly source?: Pick<EnvironmentThreadShell["source"], "latestRunQuiet"> | undefined;
+  readonly source?:
+    | Pick<EnvironmentThreadShell["source"], "latestRunQuiet" | "resultAttention">
+    | undefined;
+  readonly settledOverride?: EnvironmentThreadShell["settledOverride"] | undefined;
 };
 
 export type ThreadListRowStatusInput = ThreadListStatusInput & ThreadUnseenCompletionInput;
@@ -55,6 +58,15 @@ export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolea
   const lastVisitedAtMs = Date.parse(thread.lastVisitedAt);
   if (Number.isNaN(lastVisitedAtMs)) return true;
   return completedAtMs > lastVisitedAtMs;
+}
+
+/** The result an agent asked the user to read, until a visit reaches it or the thread is settled. */
+export function unseenResultAttention(
+  thread: Pick<ThreadUnseenCompletionInput, "lastVisitedAt" | "source" | "settledOverride">,
+) {
+  const result = thread.source?.resultAttention;
+  if (!result || thread.settledOverride === "settled") return null;
+  return Date.parse(thread.lastVisitedAt ?? "") >= Date.parse(result.completedAt) ? null : result;
 }
 
 /** Input with no question to answer: the agent waits on work only the user can finish. */
@@ -112,12 +124,17 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   return "ready";
 }
 
-/** Row status: a failure the user has already opened settles to ready, like Done. */
+/**
+ * Row status: a failure the user has already opened settles to ready, like Done. An idle thread
+ * with a result to read needs the user until they open it.
+ */
 export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
   const status = resolveThreadListStatus(thread);
   // A runtime failure without a failed run has nothing to date it, so it stays.
-  if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
-  return hasUnseenRunFailure(thread) ? status : "ready";
+  const seenFailure =
+    status === "failed" && thread.latestRun?.status === "failed" && !hasUnseenRunFailure(thread);
+  if (status !== "ready" && !seenFailure) return status;
+  return unseenResultAttention(thread) === null ? "ready" : "action";
 }
 
 /** Whether a row steps back visually: it is busy, or it is read and has nothing new. */

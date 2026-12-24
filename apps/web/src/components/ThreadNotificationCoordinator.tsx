@@ -5,6 +5,7 @@ import {
   type PendingSubagentRequest,
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import { unseenResultAttention } from "@t3tools/client-runtime/state/thread-status";
 import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
@@ -123,6 +124,8 @@ export function startThreadNotifications(
     pending.delete(tag);
     setNotificationBadge(pending.size);
   };
+  // The run each thread last alerted for as finished, by thread key.
+  const finishedAlerts = new Map<string, string>();
   // Toast ids by thread key, so hiding or opening a thread, or removing its environment, closes them.
   const openToasts = new Map<string, Array<ToastId>>();
   const forgetToast = (key: string, toastId: ToastId) => {
@@ -204,25 +207,35 @@ export function startThreadNotifications(
       !resolveThreadAlertKinds(notificationsOnlyWhenNeeded).notifyOnCompletion
     )
       return;
+    const threadRef = { environmentId, threadId: thread.id };
+    const result = kind === "result" ? unseenResultAttention(thread) : null;
+    const finishedRunId = kind === "completion" ? thread.latestRun?.runId : result?.runId;
+    if (finishedRunId !== undefined) {
+      // With finished turns alerting too, a flag that follows its completion stays quiet.
+      if (result && finishedAlerts.get(threadKey(threadRef)) === finishedRunId) return;
+      finishedAlerts.set(threadKey(threadRef), finishedRunId);
+    }
+    const description = result ? `${thread.title}: ${result.summary}` : thread.title;
     const active = activeThread();
     const title =
       kind === "completion"
         ? m(msg("Thread completed"))
-        : status === "approval"
-          ? m(msg("Approval needed"))
-          : status === "limited"
-            ? m(msg("Usage limit reached"))
-            : status === "failed"
-              ? m(msg("Thread failed"))
-              : status === "request"
-                ? m(msg("Guest request"))
-                : m(msg("Input needed"));
+        : kind === "result"
+          ? m(msg("Needs you"))
+          : status === "approval"
+            ? m(msg("Approval needed"))
+            : status === "limited"
+              ? m(msg("Usage limit reached"))
+              : status === "failed"
+                ? m(msg("Thread failed"))
+                : status === "request"
+                  ? m(msg("Guest request"))
+                  : m(msg("Input needed"));
     if (hasNotificationSound(mode)) {
-      void playNotificationSound(kind, () =>
+      void playNotificationSound(kind === "completion" ? kind : "input", () =>
         hasNotificationSound(getClientSettings().notificationMode),
       );
     }
-    const threadRef = { environmentId, threadId: thread.id };
     // A thread watched in its own focused window needs no toast or OS notification.
     if (isThreadPopoutFocused(threadRef)) return;
     if (
@@ -243,13 +256,13 @@ export function startThreadNotifications(
       openToasts.delete(toastKey);
       const toastId: ToastId = toastManager.add({
         onRemove: (): void => forgetToast(toastKey, toastId),
-        type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
+        type: kind !== "input" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description,
         data: {
           hideCopyButton: true,
           leadingIcon:
-            kind === "completion" ? (
+            kind !== "input" ? (
               <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
             ) : status === "approval" ? (
               <ShieldQuestionIcon aria-hidden className="size-4 text-warning-foreground" />
@@ -289,13 +302,13 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body: description,
         // Windows closes a toast that reuses a tag as soon as it shows, so its click never fires;
         // trackNotification closes the thread's previous one instead.
         tag: windows ? `${tag}-${(notificationSequence += 1)}` : tag,
         silent: true,
         // Windows drops clicks after a toast moves into Notification Center.
-        requireInteraction: kind === "completion" && windows,
+        requireInteraction: kind !== "input" && windows,
       });
       trackNotification(environmentId, thread, notification);
       notification.addEventListener("click", () => {
@@ -383,6 +396,7 @@ export function startThreadNotifications(
         settled,
         completedAt: settled || (waiting && completed) ? completedAt : null,
         backgroundWake: rawThread.latestRunBackgroundWake === true,
+        result: unseenResultAttention(thread)?.runId ?? null,
       };
       next.set(thread.id, state);
       changed.push([prior, state]);
