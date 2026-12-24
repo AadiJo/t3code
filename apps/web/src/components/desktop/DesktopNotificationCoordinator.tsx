@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useParams, useNavigate } from "@tanstack/react-router";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type {
   DesktopNotification,
@@ -20,12 +22,16 @@ import {
   useDesktopNotifications,
 } from "../../desktopNotifications";
 import { useAcknowledgeThreadWoke } from "../../hooks/useThreadActions";
-import { readThreadShell } from "../../state/entities";
+import { readThreadShell, useDelegatedUnderParent } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { environmentShell } from "../../state/shell";
+import { environmentThreadShells } from "../../state/threads";
 import { resolveThreadRouteRef } from "../../threadRoutes";
 import { useClientSettings } from "../../hooks/useSettings";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import {
+  resolveThreadListStatus,
+  resolveThreadRequest,
+} from "@t3tools/client-runtime/state/thread-status";
 import { setInboxBadge } from "../../threadNotifications";
 
 function EnvironmentNotifications({
@@ -42,6 +48,11 @@ function EnvironmentNotifications({
   const shell = useAtomValue(environmentShell.stateValueAtom(environmentId));
   const notificationMode = useClientSettings((settings) => settings.notificationMode);
   const appIconBadge = useClientSettings((settings) => settings.appIconBadgeEnabled);
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
+  const subagentRequests = useAtomValue(
+    environmentThreadShells.pendingSubagentRequestsAtom(environmentId),
+  );
+  const delegatedUnderParent = useDelegatedUnderParent();
   const lastSent = useRef("");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes this environment's notification state to the Electron main process over IPC
   useEffect(() => {
@@ -49,13 +60,34 @@ function EnvironmentNotifications({
     const snapshot = shell.snapshot.value;
     const projects = new Map(snapshot.projects.map((project) => [project.id, project.title]));
     const now = new Date().toISOString();
+    // A side chat has its own notification, so its request must not count again on its parent.
+    const askedInSideChat = new Set(
+      snapshot.threads.flatMap((thread) =>
+        thread.lineage.sideChat === true &&
+        resolveThreadRequest(
+          presentThreadShell(environmentId, thread, subagentRequests.get(thread.id) ?? null),
+        ) !== null
+          ? [thread.lineage.parentThreadId]
+          : [],
+      ),
+    );
     const payload = {
       notificationMode,
       appIconBadge,
+      onlyWhenNeeded,
       environmentIds: [environmentId],
       threads: snapshot.threads.flatMap((rawThread): DesktopNotificationThread[] => {
-        if (rawThread.lineage.relationshipToParent === "subagent") return [];
-        const thread = presentThreadShell(environmentId, rawThread);
+        // Subagents, here or on a linked environment, ask through the thread that lists them.
+        if (
+          rawThread.lineage.relationshipToParent === "subagent" ||
+          delegatedUnderParent.has(threadKey({ environmentId, threadId: rawThread.id }))
+        )
+          return [];
+        const thread = presentThreadShell(
+          environmentId,
+          rawThread,
+          askedInSideChat.has(rawThread.id) ? null : (subagentRequests.get(rawThread.id) ?? null),
+        );
         const status = resolveThreadListStatus(thread);
         const turnState = desktopTurnState(thread.latestRun, status);
         return [
@@ -68,8 +100,8 @@ function EnvironmentNotifications({
             turnId: thread.latestRun?.runId ?? null,
             turnState,
             completedAt: turnState === "completed" ? (thread.latestRun?.completedAt ?? null) : null,
-            approval: thread.hasPendingApprovals,
-            input: thread.hasPendingUserInput,
+            approval: thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval",
+            input: thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input",
             archived: thread.archivedAt !== null,
             settled: thread.settledOverride === "settled",
             snoozed: effectiveSnoozed(thread, { now }),
@@ -90,7 +122,18 @@ function EnvironmentNotifications({
         lastSent.current = "";
         console.error("Could not synchronize notifications.", error);
       });
-  }, [shell, environmentId, label, notificationMode, appIconBadge, onScreenThreadId, m]);
+  }, [
+    shell,
+    environmentId,
+    label,
+    notificationMode,
+    appIconBadge,
+    onlyWhenNeeded,
+    subagentRequests,
+    delegatedUnderParent,
+    onScreenThreadId,
+    m,
+  ]);
   return null;
 }
 
@@ -131,9 +174,10 @@ export function DesktopNotificationCoordinator() {
       recordThreadVisit(thread, visitedAt);
     }
   }, [items, recordThreadVisit]);
-  const unreadCount = items.filter((item) => !item.read).length;
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
+  const unreadCount = items.filter((item) => isAlertingNotification(item, onlyWhenNeeded)).length;
   const appIconBadge = useClientSettings((settings) => settings.appIconBadgeEnabled);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- draws the inbox's unread count onto the Windows taskbar over IPC
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- draws the inbox's alert count onto the Windows taskbar over IPC
   useEffect(() => {
     if (ready) setInboxBadge(appIconBadge ? unreadCount : 0);
   }, [ready, unreadCount, appIconBadge]);

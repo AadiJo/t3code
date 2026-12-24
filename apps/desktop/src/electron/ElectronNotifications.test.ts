@@ -157,10 +157,12 @@ function harness(
       patch: Partial<DesktopNotificationThread> = {},
       notificationMode: NotificationMode = "notifications",
       appIconBadge = true,
+      onlyWhenNeeded = false,
     ) =>
       invoke(Channels.SYNC_NOTIFICATIONS_CHANNEL, {
         notificationMode,
         appIconBadge,
+        onlyWhenNeeded,
         environmentIds: [thread.environmentId],
         threads: [{ ...thread, ...patch }],
       }),
@@ -234,6 +236,34 @@ describe("native desktop notification delivery", () => {
       expect(runtime.badge).toHaveBeenLastCalledWith(1);
       yield* h.sync({ approval: true }, "notifications", false);
       expect(runtime.badge).toHaveBeenLastCalledWith(0);
+    }),
+  );
+  it.effect("keeps quiet completions unread for Done and still counts what needs the user", () =>
+    Effect.gen(function* () {
+      const h = harness();
+      yield* h.install();
+      const sync = (patch: Partial<DesktopNotificationThread>, onlyWhenNeeded = true) =>
+        h.sync(patch, "notifications", true, onlyWhenNeeded);
+      const completed = {
+        turnState: "completed",
+        completedAt: "2026-09-11T20:00:00.000Z",
+      } as const;
+      yield* sync({});
+      yield* sync(completed);
+      expect(runtime.show).not.toHaveBeenCalled();
+      expect(runtime.badge).toHaveBeenLastCalledWith(0);
+      expect(decodeItems(yield* h.invoke(Channels.GET_NOTIFICATIONS_CHANNEL))).toMatchObject([
+        { kind: "completed", read: false },
+      ]);
+      yield* sync(completed, false);
+      expect(runtime.badge).toHaveBeenLastCalledWith(1);
+      for (const patch of [{ approval: true }, { input: true }, { turnState: "error" as const }]) {
+        yield* sync({ turnId: "turn-2" });
+        runtime.show.mockClear();
+        yield* sync({ turnId: "turn-2", ...patch });
+        expect(runtime.show).toHaveBeenCalledOnce();
+        expect(runtime.badge).toHaveBeenLastCalledWith(1);
+      }
     }),
   );
   it.effect("persists reads, removes native entries, and prevents replay after restart", () =>
