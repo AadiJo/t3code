@@ -8,7 +8,10 @@ import {
 import { useState } from "react";
 import { T, useGT } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
-import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
+import {
+  isAlertingNotification,
+  resultDetail,
+} from "@t3tools/client-runtime/state/thread-alert-kinds";
 import type { DesktopNotification, DesktopNotificationKind } from "@t3tools/contracts";
 import { useClientSettings } from "../../hooks/useSettings";
 import {
@@ -154,7 +157,7 @@ export function SidebarNotifications() {
                       <span className="line-clamp-2 text-xs text-muted-foreground">
                         {item.resolved
                           ? gt`${{ title: kindTitles[item.kind] }} · Resolved`
-                          : (item.summary ?? kindTitles[item.kind])}
+                          : (resultDetail(item.threadTitle, item.summary) ?? kindTitles[item.kind])}
                       </span>
                       <span className="block truncate text-2xs text-muted-foreground">
                         {item.projectTitle} · {item.environmentTitle}

@@ -6,7 +6,10 @@ import {
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { unseenResultAttention } from "@t3tools/client-runtime/state/thread-status";
-import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-alert-kinds";
+import {
+  resolveThreadAlertKinds,
+  resultDetail,
+} from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -216,7 +219,8 @@ export function startThreadNotifications(
       if (result && finishedAlerts.get(threadKey(threadRef)) === finishedRunId) return;
       finishedAlerts.set(threadKey(threadRef), finishedRunId);
     }
-    const description = result ? `${thread.title}: ${result.summary}` : thread.title;
+    const detail = resultDetail(thread.title, result?.summary);
+    const description = detail === undefined ? thread.title : `${thread.title}: ${detail}`;
     const active = activeThread();
     const title =
       kind === "completion"

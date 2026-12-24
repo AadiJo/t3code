@@ -10,6 +10,11 @@ export function resolveThreadAlertKinds(onlyWhenNeeded: boolean) {
   };
 }
 
+/** What an agent said about its result. A thread set to alert on its own sends its title instead, which says nothing new. */
+export function resultDetail(threadTitle: string, summary: string | undefined): string | undefined {
+  return summary === threadTitle ? undefined : summary;
+}
+
 /** Whether an inbox item counts toward the bell, the app icon badge and system notifications. A quiet completion stays unread, so its thread still shows Done. */
 export function isAlertingNotification(
   item: Pick<DesktopNotification, "kind" | "read" | "summary" | "quiet">,

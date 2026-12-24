@@ -307,6 +307,19 @@ describe("native desktop notification delivery", () => {
         expect(runtime.show).toHaveBeenCalledOnce();
         if (onlyWhenNeeded) expect(runtime.created[0]?.toastXml).toContain(result.summary);
       }
+      // A thread set to always alert sends its own title as the summary.
+      const always = harness("win32");
+      yield* always.install();
+      yield* always.sync({}, "notifications", true, true);
+      yield* always.sync(
+        { ...completed, result: { ...result, summary: "Test" } },
+        "notifications",
+        true,
+        true,
+      );
+      expect(runtime.created[0]?.toastXml).toContain(
+        "<text>Turn completed</text><text>Test</text><text>Project · Local</text>",
+      );
       const h = harness();
       yield* h.install();
       yield* h.sync({}, "notifications", true, true);
