@@ -1,4 +1,6 @@
+import { sideChatNeedsUser, useDesktopNotifications } from "../../desktopNotifications";
 import { useClientSettings } from "../../hooks/useSettings";
+import { sideChatParent } from "./SidebarThreadRow";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
@@ -77,12 +79,18 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   const rowId = sidebarFolderRowId(group.projectKey);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
+  const notifications = useDesktopNotifications((state) => state.items);
   const hasHiddenThreads = hiddenThreads.length > 0;
   const dot = hasHiddenThreads
     ? resolveSidebarFolderDot(
         hiddenThreads.map((thread) => ({
           ...thread,
           onlyWhenNeeded,
+          sideChatNeedsUser: sideChatNeedsUser(
+            notifications,
+            scopeThreadRef(thread.environmentId, thread.id),
+            sideChatParent,
+          ),
           lastVisitedAt: resolveThreadLastVisitedAt(
             thread.lastVisitedAt,
             localLastVisitedAtById[

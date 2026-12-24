@@ -5,8 +5,12 @@ import {
   desktopTurnState,
   hasUnreadDesktopCompletion,
   latestRunReadState,
+  sideChatNeedsUser,
 } from "./desktopNotifications";
-import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import { resolveThreadStatusPill } from "./components/Sidebar.logic";
 
 const threadRef = { environmentId: EnvironmentId.make("local"), threadId: ThreadId.make("thread") };
@@ -119,6 +123,29 @@ describe("notification-backed Done indicator", () => {
         })?.label,
       ).toBe(label);
     }
+  });
+});
+
+describe("side chat alerts on the parent", () => {
+  const parent = { ...threadRef, threadId: ThreadId.make("parent") };
+  const parentOf = () => parent.threadId;
+
+  it("leads to the parent for a result or failure, ahead of its own work, until read", () => {
+    const flagged = { ...completion, summary: "Drift is down 94%" };
+    for (const item of [flagged, { ...completion, kind: "failed" as const }]) {
+      expect(sideChatNeedsUser([item], parent, parentOf)).toBe(true);
+      expect(sideChatNeedsUser([{ ...item, read: true }], parent, parentOf)).toBe(false);
+      expect(sideChatNeedsUser([item], threadRef, () => null)).toBe(false);
+    }
+    expect(sideChatNeedsUser([completion], parent, parentOf)).toBe(false);
+    const busy = {
+      ...status,
+      connectionPhase: "connected" as const,
+      runtime: null,
+      remoteWorking: true,
+    };
+    expect(resolveThreadListRowStatus(busy)).toBe("working");
+    expect(resolveThreadListRowStatus({ ...busy, sideChatNeedsUser: true })).toBe("action");
   });
 });
 

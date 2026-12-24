@@ -1,3 +1,5 @@
+import type { DesktopNotification } from "@t3tools/contracts";
+import { sideChatNeedsUser, useDesktopNotifications } from "../../desktopNotifications";
 import { useClientSettings } from "../../hooks/useSettings";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -58,6 +60,7 @@ import {
   SnoozeWakeLabel,
   TopStatusIcon,
   resolveThreadStatusPresentation,
+  sideChatParent,
 } from "./SidebarThreadRow";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -106,15 +109,22 @@ function resolveHeadingStatus(
   members: readonly Thread[],
   localLastVisitedAtById: Readonly<Record<string, string>>,
   onlyWhenNeeded: boolean,
+  notifications: readonly DesktopNotification[],
 ) {
   let best: { status: ThreadListStatus; unread: boolean; goal: boolean; rank: number } | null =
     null;
   for (const thread of members) {
+    const ref = scopeThreadRef(thread.environmentId, thread.id);
     const lastVisitedAt = resolveThreadLastVisitedAt(
       thread.lastVisitedAt,
-      localLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
+      localLastVisitedAtById[scopedThreadKey(ref)],
     );
-    const row = { ...thread, lastVisitedAt, onlyWhenNeeded };
+    const row = {
+      ...thread,
+      lastVisitedAt,
+      onlyWhenNeeded,
+      sideChatNeedsUser: sideChatNeedsUser(notifications, ref, sideChatParent),
+    };
     const status = resolveThreadListRowStatus(row);
     const unread = status === "ready" && hasUnseenCompletion(row);
     const rank =
@@ -318,8 +328,9 @@ export function SidebarThreadGroup(props: {
     collapsed ? state.threadLastVisitedAtById : null,
   );
   const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
+  const notifications = useDesktopNotifications((state) => state.items);
   const headingStatus = localLastVisitedAtById
-    ? resolveHeadingStatus(members, localLastVisitedAtById, onlyWhenNeeded)
+    ? resolveHeadingStatus(members, localLastVisitedAtById, onlyWhenNeeded, notifications)
     : null;
   const status = headingStatus
     ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })

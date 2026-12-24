@@ -106,6 +106,24 @@ export function useUnreadDesktopCompletion(
 }
 
 /**
+ * Whether a side chat of the thread has an unread result or failure. Both count on the app icon,
+ * so the parent's row has to lead there. Side chat questions already reach the parent's shell.
+ */
+export function sideChatNeedsUser(
+  items: readonly DesktopNotification[],
+  thread: ScopedThreadRef,
+  parentOf: (thread: ScopedThreadRef) => string | null,
+): boolean {
+  return items.some(
+    (item) =>
+      !item.read &&
+      (item.kind === "failed" || (item.kind === "completed" && item.summary !== undefined)) &&
+      item.environmentId === thread.environmentId &&
+      parentOf({ environmentId: item.environmentId, threadId: item.threadId }) === thread.threadId,
+  );
+}
+
+/**
  * Threads whose last unread completion was just read, with the visit time that clears their Done
  * badge. Every read path marks the desktop inbox, so the badge follows the inbox. The time is the
  * later of the notification and the current completion, so a newer completion still shows.

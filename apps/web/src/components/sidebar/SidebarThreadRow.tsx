@@ -10,7 +10,11 @@ import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
 import { projectIconTintClassName } from "../../projectIconColors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
-import { useUnreadDesktopCompletion } from "../../desktopNotifications";
+import {
+  sideChatNeedsUser,
+  useDesktopNotifications,
+  useUnreadDesktopCompletion,
+} from "../../desktopNotifications";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
@@ -179,8 +183,8 @@ import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 // status and auth on every provider; leaving those out keeps each
 // environment's map, and every memoized row, stable across them.
 
-/** A side chat's parent thread, so its completion shows Done on the parent's row. */
-function sideChatParent(ref: ScopedThreadRef): string | null {
+/** A side chat's parent thread, whose row shows the side chat's alerts. */
+export function sideChatParent(ref: ScopedThreadRef): string | null {
   const lineage = readThreadShell(ref)?.lineage;
   return lineage?.sideChat === true ? lineage.parentThreadId : null;
 }
@@ -831,6 +835,7 @@ export function resolveSidebarThreadStatus(
   /** An unread desktop completion notification marks the thread unread on its own. */
   hasUnreadCompletionNotification = false,
   onlyWhenNeeded = false,
+  sideChatAlert = false,
 ) {
   const isUnread = hasUnseenCompletion({
     ...thread,
@@ -838,7 +843,11 @@ export function resolveSidebarThreadStatus(
     onlyWhenNeeded,
     hasUnreadCompletionNotification,
   });
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  const status = resolveThreadListRowStatus({
+    ...thread,
+    lastVisitedAt,
+    sideChatNeedsUser: sideChatAlert,
+  });
   const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const isWoke =
@@ -1147,6 +1156,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     sideChatParent,
     onlyWhenNeeded,
   );
+  const sideChatAlert = useDesktopNotifications((state) =>
+    sideChatNeedsUser(state.items, threadRef, sideChatParent),
+  );
   const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
     thread,
     lastVisitedAt,
@@ -1154,6 +1166,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     gt,
     hasUnreadCompletionNotification,
     onlyWhenNeeded,
+    sideChatAlert,
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
