@@ -129,6 +129,10 @@ export function createMcpFailuresAtom(input: {
   }).pipe(Atom.withLabel("environment-mcp-failures"));
 }
 
+/** Whether a server waits for the user to sign in, rather than having failed to start. */
+export const needsMcpSignIn = (environments: ReadonlyArray<EnvironmentMcpFailures>): boolean =>
+  environments.some(({ failures }) => failures.some(({ signIn }) => signIn !== undefined));
+
 /**
  * One environment's failures. With projects selected, only theirs and those of servers every
  * project gets.
