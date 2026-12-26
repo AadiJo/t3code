@@ -90,6 +90,10 @@ interface Outline {
   readonly section: SidebarSection;
   readonly active: boolean;
   readonly collapsed: boolean;
+  /** Thread keys whose rows the collapsed group hides. */
+  readonly hiddenKeys: ReadonlySet<string>;
+  /** The last member with a row, which ends the connector line. */
+  readonly lastShownKey: string | undefined;
   readonly sharedWakeAt: string | null;
 }
 
@@ -145,7 +149,8 @@ export const outlineGroupId = (rowId: string) => /^group:[a-z]+:(.+)$/.exec(rowI
 export const outlineSection = (rowId: string) => /^group:([a-z]+):/.exec(rowId)?.[1];
 
 // Snoozed and Settled hold threads set aside, so their groups start collapsed.
-const startsCollapsed = (section: SidebarSection) => section === "snoozed" || section === "settled";
+export const startsCollapsed = (section: SidebarSection) =>
+  section === "snoozed" || section === "settled";
 
 // A saved key is a group toggled away from how its section starts. Pinned and Active cannot
 // list the same group together, so sharing the bare group id preserves the state across
@@ -155,10 +160,12 @@ function collapseKey(section: SidebarSection, groupId: string) {
   return startsCollapsed(section) ? `${section}:${groupId}` : groupId;
 }
 
-// One outline for each group in each section. `toggled` holds collapse keys.
+// One outline for each group in each section. `toggled` holds collapse keys. A collapsed group
+// still shows the open thread, so the user can see where they are, and the `kept` ones.
 function sidebarOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
   toggled: ReadonlySet<string>,
+  kept: ReadonlySet<string>,
   activeKey: string | null,
   settledThreads: readonly Thread[],
   loadedThreads: readonly Thread[],
@@ -177,6 +184,9 @@ function sidebarOutlines(
       const id = `group:${section}:${groupId}`;
       const group = members[0]!.group!;
       const icon = groupIcons.get(groupId);
+      const collapsed = toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section);
+      const shows = (key: string) =>
+        !collapsed || key === activeKey || (kept.has(key) && !startsCollapsed(section));
       const outline = {
         id,
         group: icon ? { ...group, icon } : group,
@@ -185,7 +195,9 @@ function sidebarOutlines(
         partial:
           section === "settled" && (settledGroups.get(groupId)?.length ?? 0) > members.length,
         active: activeKey !== null && keys.includes(activeKey),
-        collapsed: toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section),
+        collapsed,
+        hiddenKeys: new Set(keys.filter((key) => !shows(key))),
+        lastShownKey: keys.findLast(shows),
         sharedWakeAt:
           section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
             ? (members[0]!.snoozedUntil ?? null)
@@ -201,6 +213,10 @@ const COLLAPSED_GROUPS_KEY = "t3code:sidebar:collapsed-groups";
 const CollapsedGroupIds = Schema.Array(Schema.String);
 const MAX_COLLAPSED_GROUPS = 200;
 const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
+const KEPT_VISIBLE_KEY = "t3code:sidebar:kept-visible-threads";
+const KeptVisibleThreadKeys = Schema.Array(Schema.String);
+const MAX_KEPT_VISIBLE = 200;
+const NO_KEPT_VISIBLE: ReadonlyArray<string> = [];
 
 /**
  * The sidebar's group outlines and the collapse state they depend on. This is a hook so that
@@ -232,9 +248,21 @@ export function useSidebarOutlines(input: {
         : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
     );
   };
+  const [keptVisible, setKeptVisible] = useLocalStorage(
+    KEPT_VISIBLE_KEY,
+    NO_KEPT_VISIBLE,
+    KeptVisibleThreadKeys,
+  );
+  const setThreadsKeptVisible = (keys: readonly string[], keep: boolean) =>
+    setKeptVisible((current) => {
+      const others = current.filter((key) => !keys.includes(key));
+      return keep ? [...others, ...keys].slice(-MAX_KEPT_VISIBLE) : others;
+    });
+  const keptVisibleKeys: ReadonlySet<string> = new Set(keptVisible);
   const outlines = sidebarOutlines(
     input.sections,
     new Set(stored),
+    keptVisibleKeys,
     routeKey,
     input.settledThreads,
     input.loadedThreads,
@@ -249,10 +277,9 @@ export function useSidebarOutlines(input: {
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),
     toggleGroup,
-    // A collapsed group still shows the open thread's row, so settling it finds the thread after it.
-    orderedThreadKeys: threadKeys.filter(
-      (key) => key === routeKey || !outlines.get(key)?.collapsed,
-    ),
+    keptVisibleKeys,
+    setThreadsKeptVisible,
+    orderedThreadKeys: threadKeys.filter((key) => !outlines.get(key)?.hiddenKeys.has(key)),
   };
 }
 

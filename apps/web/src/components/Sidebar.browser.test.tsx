@@ -1693,6 +1693,68 @@ describe("sidebar thread group collapse", () => {
     await expect.element(heading("snoozed")).toHaveAttribute("aria-expanded", "true");
     expect(heading("active").getAttribute("aria-expanded")).toBe("true");
   });
+
+  it("keeps a thread's row in a collapsed group once Keep visible is chosen from its menu", async () => {
+    using stack = new DisposableStack();
+    const keys = ["t3code:sidebar:collapsed-groups", "t3code:sidebar:kept-visible-threads"];
+    const reset = () => keys.forEach((key) => window.localStorage.removeItem(key));
+    reset();
+    stack.defer(reset);
+
+    const proj = project("t3code");
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(
+      ["thread-one", "thread-two", "thread-three"].map((id) =>
+        makeThreadFixture({
+          environmentId: proj.environmentId,
+          id: ThreadId.make(id),
+          projectId: proj.id,
+          title: id,
+          group: { id: "kept-group", name: "Kept Group" },
+        }),
+      ),
+    );
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([proj.environmentId]));
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+    const heading = screen.container.querySelector<HTMLButtonElement>(
+      'button[data-sidebar-row="group:active:kept-group"]',
+    )!;
+    const shown = () =>
+      [...screen.container.querySelectorAll<HTMLElement>("[data-thread-item]")].map((row) =>
+        row.dataset.threadItem!.split(":").at(-1),
+      );
+    const all = shown();
+    expect(all).toHaveLength(3);
+    const choose = async (thread: string, name: string) => {
+      await userEvent.click(screen.getByText(thread), { button: "right" });
+      await userEvent.click(page.getByRole("menuitem", { name }));
+    };
+
+    await choose("thread-two", "Keep visible");
+    await userEvent.click(heading);
+    await expect.poll(shown).toEqual(["thread-two"]);
+    await choose("thread-two", "Hide with group");
+    await expect.poll(shown).toEqual([]);
+    await userEvent.click(heading);
+    await expect.poll(shown).toEqual(all);
+  });
 });
 
 describe("sidebar thread group rows", () => {
