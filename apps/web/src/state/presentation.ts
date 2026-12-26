@@ -44,8 +44,6 @@ export const mcpFailuresByEnvironmentAtom = createMcpFailuresAtom({
   providersByEnvironmentAtom: providersByEnvironmentIgnoringCheckedAtAtom,
 });
 
-export const hasMcpFailuresAtom = Atom.make((get) => get(mcpFailuresByEnvironmentAtom).length > 0);
-
 // Host telemetry replaces the config on every sample. Only pressure widgets read the samples.
 export const environmentHostPressureAtom = Atom.make((get) => {
   const next = new Map<EnvironmentId, HostPressure>();
