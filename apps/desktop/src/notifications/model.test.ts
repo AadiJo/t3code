@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, RunId, ThreadId, type DesktopNotificationThread } from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopNotificationThread } from "@t3tools/contracts/desktopNotifications";
 import * as Schema from "effect/Schema";
 import {
   emptyNotificationState,

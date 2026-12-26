@@ -2,8 +2,8 @@ import type {
   DesktopNotification,
   DesktopNotificationCommand,
   DesktopNotificationThread,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/desktopNotifications";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
 import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { create } from "zustand";

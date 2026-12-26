@@ -12,7 +12,10 @@ import {
   isAlertingNotification,
   resultDetail,
 } from "@t3tools/client-runtime/state/thread-alert-kinds";
-import type { DesktopNotification, DesktopNotificationKind } from "@t3tools/contracts";
+import type {
+  DesktopNotification,
+  DesktopNotificationKind,
+} from "@t3tools/contracts/desktopNotifications";
 import { useClientSettings } from "../../hooks/useSettings";
 import {
   notificationBridge,
