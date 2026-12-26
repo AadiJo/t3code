@@ -25,6 +25,8 @@ export type ThreadActionMenuId =
   | `snooze:${string}`
   | "unsnooze"
   | GroupMenuId
+  | "keep-visible"
+  | "hide-with-group"
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -164,6 +166,8 @@ export type SidebarThreadMenuState = Omit<
   >;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
+  /** Whether the row stays when its group is collapsed. Left out where that does not apply. */
+  readonly keptVisible?: boolean;
 };
 
 /**
@@ -179,6 +183,8 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
+    "keep-visible",
+    "hide-with-group",
     "share-guest",
     "copy",
     "copy-path",
@@ -393,6 +399,13 @@ export function buildSidebarThreadMenuItems(
             : { id: "pin" as const, label: resolve(msg({ context: "verb, pin the thread" })`Pin`) },
         ]
       : []),
+    ...(state.keptVisible === undefined
+      ? []
+      : [
+          state.keptVisible
+            ? { id: "hide-with-group" as const, label: resolve(msg("Hide with group")) }
+            : { id: "keep-visible" as const, label: resolve(msg("Keep visible")) },
+        ]),
     ...(state.supports.snooze
       ? [
           state.isSnoozed
