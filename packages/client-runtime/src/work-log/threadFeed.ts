@@ -34,6 +34,7 @@ import {
   isCommandCompletion,
   providerErrorPresentation,
   liveThoughtLine,
+  thoughtLabelText,
   toolItemForDisplay,
   workEntryDisplayIndicatesToolFailure,
   workEntryIsFoldableTrailingActivity,
@@ -360,6 +361,10 @@ export function formatLiveThoughtPreview(markdown: string): string {
   return compactWorkEntryText(liveThoughtLine(markdown));
 }
 
+function formatThoughtLabel(markdown: string | undefined): string {
+  return compactWorkEntryText(thoughtLabelText(markdown ?? ""));
+}
+
 export function workEntryRowLabel(
   entry: WorkLogPresentationEntry,
   expanded = false,
@@ -374,10 +379,12 @@ export function workEntryRowLabel(
     const heading = getQuestionTextPreview(entry.questionAnswer);
     if (heading) return compactWorkEntryText(heading);
   }
-  if (expanded && entry.itemType === "reasoning")
+  if (entry.itemType === "reasoning") {
+    if (!expanded) return formatThoughtLabel(entry.detail) || entry.label;
     return entry.toolLifecycleStatus === "inProgress"
       ? resolve(msg("Thinking"))
       : resolve(msg("Thought"));
+  }
   const presentation = resolveWorkEntryToolPresentation(entry, undefined, resolve);
   if (presentation) return presentation.displayName;
   const description = workEntryCommandDescription(entry, resolve);
@@ -1238,7 +1245,7 @@ function singleToolCallLabel(activity: ThreadFeedActivity, expanded: boolean, re
   if (activity.workEntry.itemType === "reasoning")
     return expanded
       ? resolve(msg("Thought"))
-      : compactWorkEntryText(activity.workEntry.detail ?? "") || resolve(msg("Thought"));
+      : formatThoughtLabel(activity.workEntry.detail) || resolve(msg("Thought"));
   const fileLabel = workEntryFileLabel(activity.workEntry, resolve);
   if (fileLabel) return compactWorkEntryText(fileLabel);
   const presentation = resolveWorkEntryToolPresentation(activity.workEntry, "completed", resolve);
@@ -3360,9 +3367,9 @@ function liveToolActivitySummary(
 ): string {
   const status = liveActivityToolStatus(activity.lifecycleStatus, presentTense);
   if (activity.workEntry.itemType === "reasoning") {
-    return compactWorkEntryText(
-      activity.workEntry.detail?.trim() ||
-        (status === "inProgress" ? resolve(msg("Thinking")) : resolve(msg("Thought"))),
+    return (
+      formatThoughtLabel(activity.workEntry.detail) ||
+      (status === "inProgress" ? resolve(msg("Thinking")) : resolve(msg("Thought")))
     );
   }
   const fileLabel = workEntryFileLabel(activity.workEntry, resolve);

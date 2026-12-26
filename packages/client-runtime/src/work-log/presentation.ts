@@ -1261,6 +1261,12 @@ const plainText = (unlinked: string) =>
     .replace(/(^|\W)_(?![\s_])((?:[^_\n]|(?<=\w)_(?=\w))+)(?<![\s_])_(?!\w)/g, "$1$2")
     .replace(/\s+/g, " ");
 
+const maxThoughtLabelSource = 8_192;
+
+/** A whole thought as one line without Markdown markers, for one-line labels that cannot render it. */
+export const thoughtLabelText = (markdown: string): string =>
+  plainText(unlinkedText(markdown.slice(0, maxThoughtLabelSource))).trim();
+
 const maxThoughtPrefix = 1024;
 
 function firstSentence(text: string): string | undefined {
