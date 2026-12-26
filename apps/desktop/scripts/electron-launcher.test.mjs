@@ -12,6 +12,7 @@ import {
 } from "./electron-launcher.mjs";
 
 import { devAppPattern } from "./dev-app-cleanup.ts";
+import { makeDevelopmentEnvironmentScript } from "./electron-launcher.mjs";
 
 it
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Native pgrep is unavailable on Windows.
@@ -94,4 +95,15 @@ it("signs only the patched app bundle", () => {
 it("derives launcher icon composer files from development and production assets", () => {
   assert.match(resolveMacLauncherIconComposerPath(true), /assets\/dev\/app-icon\.icon$/);
   assert.match(resolveMacLauncherIconComposerPath(false), /assets\/prod\/app-icon\.icon$/);
+});
+
+it("dev environment script carries the desktop user data override into link cold starts", () => {
+  const script = makeDevelopmentEnvironmentScript({
+    VITE_DEV_SERVER_URL: "http://127.0.0.1:5733",
+    T3CODE_DESKTOP_USER_DATA_DIR: "/tmp/side-by-side-profile",
+  });
+  assert.include(
+    script,
+    `if [ -z "\${T3CODE_DESKTOP_USER_DATA_DIR:-}" ]; then export T3CODE_DESKTOP_USER_DATA_DIR='/tmp/side-by-side-profile'; fi`,
+  );
 });

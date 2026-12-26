@@ -4,12 +4,11 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   DesktopNotification,
   DesktopNotificationThread,
-  EnvironmentId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/desktopNotifications";
 import * as Option from "effect/Option";
 import { msg, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";

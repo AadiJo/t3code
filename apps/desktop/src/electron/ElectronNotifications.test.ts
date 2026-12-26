@@ -7,16 +7,16 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  DesktopNotification as DesktopNotificationSchema,
+  type DesktopNotificationThread,
+} from "@t3tools/contracts/desktopNotifications";
 import {
   type ClientSettings,
   DEFAULT_CLIENT_SETTINGS,
-  DesktopNotification as DesktopNotificationSchema,
-  EnvironmentId,
-  RunId,
-  ThreadId,
-  type DesktopNotificationThread,
   type NotificationMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { DesktopEnvironment } from "../app/DesktopEnvironment.ts";
 import {

@@ -1,11 +1,11 @@
 import { BrowserWindow, Notification, app } from "electron";
 import {
-  DEFAULT_CLIENT_SETTINGS,
   DesktopNotification,
   DesktopNotificationCommand,
   DesktopNotificationSnapshot,
   desktopNotificationTitles,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/desktopNotifications";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import {
   isAlertingNotification,
   resultDetail,

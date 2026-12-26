@@ -1,4 +1,4 @@
-import type { DesktopNotification } from "@t3tools/contracts";
+import type { DesktopNotification } from "@t3tools/contracts/desktopNotifications";
 
 /** Which thread alerts a device raises. Only when needed keeps finished turns quiet; approvals, questions and failures still alert. */
 export function resolveThreadAlertKinds(onlyWhenNeeded: boolean) {

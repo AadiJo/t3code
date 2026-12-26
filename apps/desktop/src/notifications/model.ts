@@ -4,7 +4,7 @@ import {
   type DesktopNotificationKind,
   type DesktopNotificationSnapshot,
   DesktopNotificationThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/desktopNotifications";
 import {
   isAlertingNotification,
   resultDetail,

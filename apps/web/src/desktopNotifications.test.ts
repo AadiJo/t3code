@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, RunId, ThreadId, type DesktopNotification } from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopNotification } from "@t3tools/contracts/desktopNotifications";
 import {
   deriveAcknowledgedCompletions,
   desktopTurnState,
