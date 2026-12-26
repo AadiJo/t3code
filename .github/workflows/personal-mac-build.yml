@@ -102,7 +102,7 @@ jobs:
       # a few more than the release pipeline's prebuilt bundle. The file list below shows them.
       - name: Relax the Windows payload file cap
         shell: bash
-        run: sed -i 's/WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;/WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 400;/' scripts/build-desktop-artifact.ts
+        run: sed -i 's/WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = [0-9]*;/WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 400;/' scripts/build-desktop-artifact.ts
 
       - name: Build installer
         shell: bash
