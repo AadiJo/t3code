@@ -1,15 +1,14 @@
-import { ArrowLeftIcon, ChartNoAxesColumnIcon, GiftIcon, SettingsIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, MessagesSquareIcon, SettingsIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { needsMcpSignIn } from "@t3tools/client-runtime/tools-settings";
 import type { ReactNode } from "react";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { memo } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
-import { useWrappedUnopened } from "../../state/wrappedNotice";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import {
@@ -25,12 +24,17 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
-  useSidebarMobile,
+  useSidebar,
 } from "../ui/sidebar";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
-import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import {
+  type AppTab,
+  isSidebarUtilityPage,
+  resolveAppTab,
+  useNavigateToMainApp,
+} from "./mainAppLocation";
 import { SidebarNotifications } from "./SidebarNotifications";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -84,171 +88,129 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   );
 });
 
-function SidebarUtilityItem({
+function AppRailItem({
   icon,
   label,
+  active,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
+  active: boolean;
   onClick: () => void;
 }) {
   return (
-    // Shrinks only when the footer row runs out of room.
-    <SidebarMenuItem className="min-w-0 *:max-w-full">
+    <SidebarMenuItem>
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+          <SidebarMenuButton
+            aria-label={label}
+            aria-current={active ? "page" : undefined}
+            data-app-tab-active={active ? "" : undefined}
+            onClick={onClick}
+            size="icon"
+          >
             {icon}
           </SidebarMenuButton>
         }
         label={label}
+        side="right"
       />
     </SidebarMenuItem>
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+/** The left strip. It stays put while the sidebar and the page beside it change. */
+export const AppRail = memo(function AppRail() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  const isOnUtilityPage = useLocation({
-    select: (location) => isSidebarUtilityPage(location.pathname),
-  });
+  const { isMobile, setOpenMobile, setOpen } = useSidebar();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const activeTab = resolveAppTab(pathname);
   const mcpSignInNeeded = useAtomValue(mcpFailuresByEnvironmentAtom, needsMcpSignIn);
-  const isWrappedUnopened = useWrappedUnopened();
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
-  const closeMobileSidebar = () => {
-    if (isMobile) {
-      setOpenMobile(false);
+  const openTab = (tab: AppTab) => {
+    if (tab === "threads") {
+      if (activeTab !== "threads" || isSidebarUtilityPage(pathname)) void navigateToMainApp();
+      else if (!isMobile) setOpen(true);
+      return;
+    }
+    if (isMobile) setOpenMobile(false);
+    if (tab === activeTab) return;
+    if (tab === "pull-requests") {
+      void navigate({ to: "/pull-requests", search: readPullRequestListPreferences() });
+    } else if (tab === "issues") {
+      void navigate({ to: "/issues", search: readIssueListPreferences() });
+    } else {
+      void navigate({ to: tab === "usage" ? "/usage" : "/settings" });
     }
   };
-  const handlePullRequestsClick = () => {
-    closeMobileSidebar();
-    void navigate({
-      to: "/pull-requests",
-      search: readPullRequestListPreferences(),
-    });
-  };
-  const handleIssuesClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/issues", search: readIssueListPreferences() });
-  };
-  const handleSettingsClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/settings" });
-  };
-
-  const handleUsageClick = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-    void navigate({ to: "/usage" });
-  };
-
-  const handleWrappedClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/wrapped" });
-  };
-
-  const handleBackClick = () => {
-    closeMobileSidebar();
-    void navigateToMainApp();
-  };
+  const item = (tab: AppTab, icon: ReactNode, label: string) => (
+    <AppRailItem
+      icon={icon}
+      label={label}
+      active={tab === activeTab}
+      onClick={() => openTab(tab)}
+    />
+  );
 
   return (
-    // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
-      {isOnUtilityPage ? (
-        <SidebarMenuItem className="min-w-0 flex-1">
-          <SidebarMenuButton onClick={handleBackClick}>
-            <ArrowLeftIcon />
-            <span>
-              <T>Back</T>
-            </span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ) : (
-        <>
-          <SidebarUtilityItem
-            icon={
-              <>
-                <SettingsIcon />
-                {mcpSignInNeeded ? (
-                  <span
-                    aria-hidden
-                    className="absolute right-1 top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
-                  />
-                ) : null}
-              </>
-            }
-            label={gt`Settings`}
-            onClick={handleSettingsClick}
-          />
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
-          ) : null}
-          <SidebarUtilityItem
-            icon={
-              <>
-                <GiftIcon />
-                {isWrappedUnopened ? (
-                  <span
-                    aria-hidden
-                    className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-sidebar"
-                  />
-                ) : null}
-              </>
-            }
-            label={gt`Wrapped 2026`}
-            onClick={handleWrappedClick}
-          />
-        </>
-      )}
-      <SidebarNotifications />
-      <SidebarThreadUndoNotice />
-      <SidebarHostPressureWarning />
-      <SidebarUpdatePill />
-    </SidebarMenu>
+    <nav
+      aria-label={gt`App`}
+      data-app-sidebar=""
+      data-app-rail=""
+      className="app-rail flex w-(--app-rail-width) shrink-0 flex-col items-center justify-between bg-sidebar pt-1 pb-3 text-sidebar-foreground"
+    >
+      <span aria-hidden className="app-rail-pill" />
+      <ul className="flex flex-col gap-1.5">
+        {item("threads", <MessagesSquareIcon />, gt`Threads`)}
+        {pullRequestsSupported && !hiddenEntries.includes("pullRequests")
+          ? item("pull-requests", <PullRequestGlyph.pullRequest />, gt`Pull requests`)
+          : null}
+        {issuesSupported && !hiddenEntries.includes("issues")
+          ? item(
+              "issues",
+              <IssueGlyph.issue />,
+              gt({ context: "sidebar link to the list of issues" })`Issues`,
+            )
+          : null}
+        {!hiddenEntries.includes("usage")
+          ? item("usage", <ChartNoAxesColumnIcon />, gt`Usage`)
+          : null}
+      </ul>
+      <ul className="flex flex-col items-center gap-1.5">
+        <SidebarNotifications />
+        <SidebarHostPressureWarning />
+        <SidebarUpdatePill />
+        {item(
+          "settings",
+          <>
+            <SettingsIcon />
+            {mcpSignInNeeded ? (
+              <span
+                aria-hidden
+                className="absolute right-1 top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
+              />
+            ) : null}
+          </>,
+          gt`Settings`,
+        )}
+      </ul>
+    </nav>
   );
 });
 
-export const SidebarChromeFooter = memo(function SidebarChromeFooter({
-  isElectron,
-}: {
-  isElectron: boolean;
-}) {
+export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
   return (
-    <SidebarFooter className="@container">
-      {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
-      <div className="-mb-1 flex flex-col gap-2 empty:hidden">
-        <SidebarProviderUpdatePill />
-        <SidebarUpdateArchitectureWarning />
-      </div>
-      <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
-      </div>
+    <SidebarFooter className="@container empty:hidden">
+      <SidebarProviderUpdatePill />
+      <SidebarUpdateArchitectureWarning />
+      <SidebarMenu className="empty:hidden">
+        <SidebarThreadUndoNotice />
+      </SidebarMenu>
     </SidebarFooter>
   );
 });

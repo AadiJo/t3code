@@ -25,6 +25,7 @@ import { Label } from "./ui/label";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuSeparator, MenuTrigger } from "./ui/menu";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { ListToolbarButton, ListToolbarLabel } from "./listToolbar";
 import { textDirection } from "../textDirection";
 
 export interface SavedView<Preferences> {
@@ -148,9 +149,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
     <>
       <Menu>
         <SharedTooltipTrigger
-          render={
-            <MenuTrigger render={<Button variant="outline" />} aria-label={savedViewsLabel} />
-          }
+          render={<MenuTrigger render={<ListToolbarButton />} aria-label={savedViewsLabel} />}
           label={
             selectedView ? (
               <span dir={textDirection(selectedView.name)}>{selectedView.name}</span>
@@ -160,14 +159,16 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
           }
         >
           <BookmarkIcon aria-hidden className="size-4" />
-          <span
-            className="max-w-40 truncate"
-            dir={selectedView ? textDirection(selectedView.name) : undefined}
-          >
-            {selectedView?.name ?? gt({ context: "saved filter views menu" })`Views`}
-          </span>
-          {modified ? <span aria-label={gt`Modified view`}>*</span> : null}
-          <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
+          <ListToolbarLabel>
+            <span
+              className="max-w-40 truncate"
+              dir={selectedView ? textDirection(selectedView.name) : undefined}
+            >
+              {selectedView?.name ?? gt({ context: "saved filter views menu" })`Views`}
+            </span>
+            {modified ? <span aria-label={gt`Modified view`}>*</span> : null}
+            <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
+          </ListToolbarLabel>
         </SharedTooltipTrigger>
         <MenuPopup align="start">
           {views.map((view) => (

@@ -1,14 +1,13 @@
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { getMessages } from "gt-react";
-import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
-import { Sidebar, SidebarProvider } from "../ui/sidebar";
-import { SidebarChromeFooter } from "./SidebarChrome";
+import { SidebarProvider } from "../ui/sidebar";
+import { AppRail } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
 
@@ -215,26 +214,24 @@ describe("SidebarUpdatePill install", () => {
   });
 });
 
-describe("SidebarChromeFooter at the narrowest sidebar", () => {
+describe("the left strip", () => {
   it.each([
-    ["one update button", "up-to-date", 6],
-    ["the manual update notice and Update everything", "manual", 7],
-  ] as const)("keeps every button inside with %s", async (_, status, count) => {
+    ["one update button", "up-to-date"],
+    ["the manual update notice and Update everything", "manual"],
+  ] as const)("keeps every button inside with %s", async (_, status) => {
     await page.viewport(1280, 800);
     setup({ ...nightlyUpdate([]), status }, { hasUpdates: true });
     await using screen = await render(
-      <SidebarProvider style={{ "--sidebar-width": "13rem" } as CSSProperties}>
-        <Sidebar>
-          <SidebarChromeFooter isElectron />
-        </Sidebar>
+      <SidebarProvider>
+        <AppRail />
       </SidebarProvider>,
     );
-    const last = screen.getByRole("button", { name: "Update everything" });
-    await expect.element(last).toBeVisible();
-    const footer = last.element().closest('[data-sidebar="footer"]')!;
-    expect(footer.querySelectorAll("button")).toHaveLength(count);
-    expect(last.element().getBoundingClientRect().right).toBeLessThanOrEqual(
-      footer.getBoundingClientRect().right,
-    );
+    await expect.element(screen.getByRole("button", { name: "Update everything" })).toBeVisible();
+    const strip = screen.container.querySelector("[data-app-rail]")!.getBoundingClientRect();
+    for (const button of screen.container.querySelectorAll("[data-app-rail] button")) {
+      const box = button.getBoundingClientRect();
+      expect(box.left).toBeGreaterThanOrEqual(strip.left);
+      expect(box.right).toBeLessThanOrEqual(strip.right);
+    }
   });
 });

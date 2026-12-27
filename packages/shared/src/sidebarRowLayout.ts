@@ -44,9 +44,8 @@ export type DefaultStoredSidebarRowLayout = Readonly<
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
-// The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
-// it. Running subagents is new; it only shows while a thread runs some.
-export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = {
+/** The three-line card that was the default before rows became one line. */
+export const CARD_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],
   bottom: [
@@ -59,6 +58,23 @@ export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = 
     "agents",
   ],
   hidden: ["branch:wide"],
+};
+
+/** One line per thread; its project, machine and branch are in the hover card. */
+export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = {
+  top: [
+    "projectIcon",
+    "title",
+    "terminals",
+    "subagents",
+    "pullRequest",
+    "issues",
+    "agents",
+    "time",
+  ],
+  middle: [],
+  bottom: [],
+  hidden: ["projectName", "environment:wide", "branch:wide"],
 };
 
 // Every client receives the layout in server settings, so it stays small.

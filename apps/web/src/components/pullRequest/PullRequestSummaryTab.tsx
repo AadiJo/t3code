@@ -34,6 +34,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from "react";
 
 import { type MessageResolver } from "~/i18n/messages";
@@ -102,6 +103,7 @@ import {
 } from "@t3tools/client-runtime/pull-request-editing";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
+import { PullRequestReadinessCard } from "./PullRequestReadinessCard";
 import { PullRequestCommentBody } from "./PullRequestCommentBody";
 import { PullRequestMoreReplies } from "./PullRequestMoreReplies";
 import { PullRequestMarkdownEditor } from "./PullRequestMarkdownEditor";
@@ -545,6 +547,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   onAddToChat,
   onRefresh,
   onRefreshChecks = onRefresh,
+  mergeSlotRef,
 }: {
   /** A clicked link to scroll to, until onRevealSettled reports it shown. */
   revealUrl?: string | undefined;
@@ -567,6 +570,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   onAddToChat?: (subject: PullRequestChatSubject) => void;
   onRefresh: () => void;
   onRefreshChecks?: () => void;
+  /** Where the panel puts the merge control, so its state never re-renders the comments. */
+  mergeSlotRef?: Ref<HTMLDivElement>;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -987,6 +992,97 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     );
   };
 
+  const [checksOpened, setChecksOpened] = useState(0);
+  const checksSectionRef = useRef<HTMLDivElement>(null);
+  const standingReviews = reviewOutcomes.filter((entry) => !entry.stale);
+  const reviewState = standingReviews.some((entry) => entry.outcome === "changes-requested")
+    ? "changes-requested"
+    : standingReviews.some((entry) => entry.outcome === "approved")
+      ? "approved"
+      : null;
+  const reviewLogin =
+    standingReviews.find((entry) => entry.outcome === reviewState)?.actor?.login ?? "ghost";
+  const reviewLabel = activityPending
+    ? gt`Reading reviews`
+    : reviewState === "changes-requested"
+      ? gt`Changes requested by ${{ login: reviewLogin }}`
+      : reviewState === "approved"
+        ? gt`Approved by ${{ login: reviewLogin }}`
+        : reviewerEntries.length > 0
+          ? gt`Waiting on reviews`
+          : gt`No reviews yet`;
+  const reviewers = (
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {reviewerEntries.length === 0 && !detail.reviewDecision ? (
+        <span className="text-muted-foreground">
+          {activityPending ? "…" : <T context="no reviewers">None</T>}
+        </span>
+      ) : reviewerEntries.length > 0 ? (
+        <span className="flex items-center -space-x-1">
+          {reviewerEntries.map((entry) => {
+            const login = entry.actor?.login ?? "ghost";
+            const named =
+              entry.actor?.name && entry.actor.name !== login
+                ? `${entry.actor.name} (@${login})`
+                : login;
+            return (
+              <SharedTooltipTrigger
+                key={entry.key}
+                render={
+                  <span
+                    className={cn(
+                      "relative rounded-full hover:z-10",
+                      entry.outcome
+                        ? pullRequestReviewOutcomeRingClassName(entry.outcome, entry.stale)
+                        : undefined,
+                    )}
+                  />
+                }
+                label={
+                  entry.outcome
+                    ? `${named}: ${
+                        entry.stale
+                          ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
+                          : pullRequestReviewOutcomeLabel(entry.outcome, resolve)
+                      }`
+                    : named
+                }
+                side="bottom"
+              >
+                <PullRequestActorLabel actor={entry.actor} tooltip={false} variant="avatar" />
+                {entry.outcome ? (
+                  <>
+                    <PullRequestReviewOutcomeAvatarBadge
+                      outcome={entry.outcome}
+                      stale={entry.stale}
+                    />
+                    <span className="sr-only">
+                      {entry.stale
+                        ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
+                        : pullRequestReviewOutcomeLabel(entry.outcome, resolve)}
+                    </span>
+                  </>
+                ) : null}
+              </SharedTooltipTrigger>
+            );
+          })}
+        </span>
+      ) : null}
+      {detail.reviewDecision ? (
+        <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
+      ) : null}
+      {/* Azure DevOps accepts reviewers but cannot list candidates. */}
+      {detail.capabilities.reviewers.request && detail.capabilities.reviewers.listCandidates ? (
+        <PullRequestReviewerPicker
+          searchable={detail.capabilities.reviewers.searchCandidates === true}
+          environmentId={environmentId}
+          reference={reference}
+          allowed={detail.viewerPermissions.requestReviewers}
+        />
+      ) : null}
+    </span>
+  );
+
   return (
     <div
       ref={(node) => {
@@ -1001,84 +1097,27 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       className="h-full overflow-y-auto outline-none"
       data-pull-request-summary-scroll
     >
-      <section className="px-4 pt-2.5 pb-1">
+      <section className="px-4 pt-3 pb-1">
         <div className="space-y-2">
-          <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Reviewers`}>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {reviewerEntries.length === 0 && !detail.reviewDecision ? (
-                <span className="text-muted-foreground">
-                  {activityPending ? "…" : <T context="no reviewers">None</T>}
-                </span>
-              ) : reviewerEntries.length > 0 ? (
-                <span className="flex items-center -space-x-1">
-                  {reviewerEntries.map((entry) => {
-                    const login = entry.actor?.login ?? "ghost";
-                    const named =
-                      entry.actor?.name && entry.actor.name !== login
-                        ? `${entry.actor.name} (@${login})`
-                        : login;
-                    return (
-                      <SharedTooltipTrigger
-                        key={entry.key}
-                        render={
-                          <span
-                            className={cn(
-                              "relative rounded-full hover:z-10",
-                              entry.outcome
-                                ? pullRequestReviewOutcomeRingClassName(entry.outcome, entry.stale)
-                                : undefined,
-                            )}
-                          />
-                        }
-                        label={
-                          entry.outcome
-                            ? `${named}: ${
-                                entry.stale
-                                  ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                  : pullRequestReviewOutcomeLabel(entry.outcome, resolve)
-                              }`
-                            : named
-                        }
-                        side="bottom"
-                      >
-                        <PullRequestActorLabel
-                          actor={entry.actor}
-                          tooltip={false}
-                          variant="avatar"
-                        />
-                        {entry.outcome ? (
-                          <>
-                            <PullRequestReviewOutcomeAvatarBadge
-                              outcome={entry.outcome}
-                              stale={entry.stale}
-                            />
-                            <span className="sr-only">
-                              {entry.stale
-                                ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                : pullRequestReviewOutcomeLabel(entry.outcome, resolve)}
-                            </span>
-                          </>
-                        ) : null}
-                      </SharedTooltipTrigger>
-                    );
-                  })}
-                </span>
-              ) : null}
-              {detail.reviewDecision ? (
-                <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
-              ) : null}
-              {/* Azure DevOps accepts reviewers but cannot list candidates. */}
-              {detail.capabilities.reviewers.request &&
-              detail.capabilities.reviewers.listCandidates ? (
-                <PullRequestReviewerPicker
-                  searchable={detail.capabilities.reviewers.searchCandidates === true}
-                  environmentId={environmentId}
-                  reference={reference}
-                  allowed={detail.viewerPermissions.requestReviewers}
-                />
-              ) : null}
-            </span>
-          </PullRequestMetaRow>
+          {detail.state === "open" ? (
+            <PullRequestReadinessCard
+              detail={detail}
+              checksStale={checksStale}
+              onOpenChecks={() => {
+                setChecksOpened((count) => count + 1);
+                requestAnimationFrame(() =>
+                  checksSectionRef.current?.scrollIntoView({ block: "nearest" }),
+                );
+              }}
+              reviews={{ state: reviewState, label: reviewLabel, people: reviewers }}
+              mergeSlotRef={mergeSlotRef}
+            />
+          ) : null}
+          {detail.state === "open" ? null : (
+            <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Reviewers`}>
+              {reviewers}
+            </PullRequestMetaRow>
+          )}
           {detail.labels.length > 0 || detail.capabilities.labels === true ? (
             <PullRequestMetaRow icon={<TagIcon className="size-3.5" />} label={gt`Labels`}>
               <span className="flex min-w-0 flex-wrap items-center gap-1">
@@ -1168,13 +1207,14 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         </div>
       </PullRequestSection>
 
+      <div ref={checksSectionRef} />
       <PullRequestSection
         key={`checks:${detail.url}`}
         openKey={`${viewKey}:checks`}
         title={gt({ context: "CI checks section" })`Checks`}
         name="checks"
         defaultOpen={false}
-        revealCount={checksReveals}
+        revealCount={checksReveals + checksOpened}
       >
         {checksStale ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

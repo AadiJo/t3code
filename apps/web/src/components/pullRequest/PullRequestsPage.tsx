@@ -143,6 +143,8 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
 import { readPagePanelRef } from "~/state/pagePanel";
+import { ListDetailEmpty, useListDetailSplit } from "../listToolbar";
+import { PullRequestGlyph } from "./pullRequestIcons";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { pullRequestLinkPanelTarget } from "~/lib/openPullRequestLink";
@@ -260,8 +262,11 @@ export function PullRequestsPage() {
   const selectedPullRequestSurface =
     selectedRightPanelSurface?.kind === "pull-request" ? selectedRightPanelSurface : null;
   const activePullRequestSurface = rightPanelState.isOpen ? selectedPullRequestSurface : null;
-  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
+  const split = useListDetailSplit();
+  const { active: animatePanels, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
+  // Beside the list the detail swaps in place; only the overlaid panel slides.
+  const panelAnimationsActive = animatePanels && !split;
   const rightPanelPresenceValue = {
     activeSurface: selectedPullRequestSurface,
     surfaces: rightPanelState.surfaces,
@@ -1322,6 +1327,7 @@ export function PullRequestsPage() {
     <PanelLayoutControls
       showTerminalControl={false}
       showThreadPanelControl={false}
+      showRightPanelControl={!split}
       terminalAvailable={false}
       terminalOpen={false}
       terminalShortcutLabel={null}
@@ -1597,6 +1603,7 @@ export function PullRequestsPage() {
       ) : null,
     rightPanelOpen: rightPanelState.isOpen,
     maximizedAway: rightPanelMaximized,
+    split,
     listBody,
     scrollRef,
   };
@@ -1696,7 +1703,7 @@ export function PullRequestsPage() {
             ref={rightPanelTabsRef}
             mode="inline"
             open={rightPanelState.isOpen}
-            maximized={rightPanelMaximized}
+            maximized={rightPanelMaximized || split}
             keybindings={keybindings}
             getShortcutContext={getShortcutContext}
             widthStorageKey="t3code:pull-request-panel-width"
@@ -1819,6 +1826,12 @@ export function PullRequestsPage() {
               }}
             />
           </RightPanelTabs>
+        ) : split ? (
+          <ListDetailEmpty
+            icon={<PullRequestGlyph.pullRequest />}
+            title={gt`No pull request selected`}
+            description={gt`Pick one from the list to read it here.`}
+          />
         ) : null}
       </div>
     </SidebarInset>

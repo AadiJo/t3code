@@ -44,7 +44,9 @@ import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
-import { isAppModalPage } from "./sidebar/mainAppLocation";
+import { AppPagePanelContext } from "./appPagePanel";
+import { AppRail } from "./sidebar/SidebarChrome";
+import { isAppModalPage, resolveAppTab } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import { useSidebarStageBackdropVariant } from "./SidebarStageBackdrop";
 import {
@@ -71,6 +73,9 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET =
   "var(--desktop-window-controls-inset, calc(70px + 0.75rem))";
+
+/** `--app-rail-width` in rem. */
+const APP_RAIL_WIDTH = 3.5;
 
 function subscribeToViewportWidth(onChange: () => void): () => void {
   window.addEventListener("resize", onChange);
@@ -322,18 +327,29 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   };
 }
 
-function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
+function SidebarControl({
+  showSidebar,
+  overSidebar,
+}: {
+  readonly showSidebar: boolean;
+  /** Beside the macOS window buttons it sits on the sidebar; elsewhere it tops the left strip. */
+  readonly overSidebar: boolean;
+}) {
   const gt = useGT();
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   // Wrapped fills the window under the dialogs, where this control would sit on top of it.
   const wrappedOpen = useLocation({ select: (location) => location.pathname === "/wrapped" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, suspended, isMobile } = useSidebar();
+  // On a narrow window Settings and Usage reach its corner and close with their own button.
+  const coveredByPage =
+    useLocation({ select: (location) => isAppModalPage(location.pathname) }) && isMobile;
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const isSidebarVisible = useSidebarVisibility();
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
-  const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
+  const stageBackdrop = useSidebarStageBackdropVariant(environmentIdentificationMode);
+  const stageBackdropVariant = overSidebar ? stageBackdrop : null;
   const shortcutLabel = shortcutLabelForCommand(keybindings, "sidebar.toggle", {
     context: { usagePageOpen },
   });
@@ -398,11 +414,11 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       ref={appShellCommandsRef}
       className={cn(
         "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
-        (mobileSidebarSheetMounted || wrappedOpen) && "hidden",
+        (mobileSidebarSheetMounted || wrappedOpen || coveredByPage) && "hidden",
       )}
       data-sidebar-control=""
     >
-      {showSidebar ? (
+      {showSidebar && !suspended ? (
         <SharedTooltipTrigger
           render={
             <SidebarTrigger
@@ -426,6 +442,10 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       ) : null}
     </div>
   );
+}
+
+function MobileAppRail() {
+  return useSidebar().isMobile ? <AppRail /> : null;
 }
 
 export function AppSidebarLayout({
@@ -456,8 +476,12 @@ export function AppSidebarLayout({
   // A clamped drag may not change width, so viewport changes need a separate subscription.
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
+  const railWidth = APP_RAIL_WIDTH * interfaceFontSize;
   const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(interfaceFontSize);
-  const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
+  const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(
+    viewportWidth - railWidth,
+    sidebarMinimumWidth,
+  );
   const resetSidebarWidth = () => {
     try {
       removeLocalStorageItem(THREAD_SIDEBAR_WIDTH_STORAGE_KEY);
@@ -466,6 +490,8 @@ export function AppSidebarLayout({
     }
     setSidebarWidth(resolveInitialThreadSidebarWidth(null));
   };
+  const [pagePanel, setPagePanel] = useState<HTMLElement | null>(null);
+  const isFullPage = resolveAppTab(renderedPathname) !== "threads";
   const isWindowFullscreen = useSyncExternalStore(
     subscribeToWindowFullscreen,
     readWindowFullscreen,
@@ -485,6 +511,10 @@ export function AppSidebarLayout({
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
         className="h-dvh! min-h-0!"
+        data-app-frame={showSidebar ? "" : undefined}
+        suspended={isFullPage}
+        data-app-page={isFullPage ? "" : undefined}
+        data-window-buttons={isMacosDesktop && !isWindowFullscreen ? "" : undefined}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         data-window-fullscreen={isWindowFullscreen ? "" : undefined}
         storageKey="chat_thread_sidebar_open"
@@ -492,6 +522,13 @@ export function AppSidebarLayout({
       >
         {showSidebar ? (
           <>
+            {/* Under the sidebar and page, so their controls stay clickable over it. */}
+            {isElectron ? (
+              <div aria-hidden className="app-titlebar drag-region max-md:hidden" />
+            ) : null}
+            <div className="app-rail-slot">
+              <AppRail />
+            </div>
             <Sidebar
               side="left"
               collapsible="offcanvas"
@@ -505,21 +542,37 @@ export function AppSidebarLayout({
                 minWidth: sidebarMinimumWidth,
                 shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
                   nextWidth <= currentWidth ||
-                  wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
+                  wrapper.clientWidth - railWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
                 storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
                 onResize: setSidebarWidth,
               }}
               style={windowControlsInsetStyle}
             >
-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
+              <div className="flex min-h-0 flex-1">
+                <MobileAppRail />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <ThreadSidebar routeReveal={sidebarRouteReveal} />
+                </div>
+              </div>
               <SidebarRail onDoubleClick={resetSidebarWidth} />
             </Sidebar>
           </>
         ) : null}
-        {children}
+        {showSidebar ? (
+          <AppPagePanelContext value={pagePanel}>
+            <div ref={setPagePanel} className="app-panel relative flex min-w-0 flex-1">
+              {children}
+            </div>
+          </AppPagePanelContext>
+        ) : (
+          children
+        )}
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
-        <SidebarControl showSidebar={showSidebar} />
+        <SidebarControl
+          showSidebar={showSidebar}
+          overSidebar={isMacosDesktop && !isWindowFullscreen}
+        />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

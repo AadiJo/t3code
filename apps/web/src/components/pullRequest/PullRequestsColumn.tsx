@@ -14,6 +14,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { CompactListContext } from "../listToolbar";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import type { PullRequestFilterOption } from "./PullRequestListFilters";
@@ -97,6 +98,7 @@ export function PullRequestsColumn({
   titlebarControls,
   rightPanelOpen,
   maximizedAway,
+  split,
   listBody,
   scrollRef,
 }: {
@@ -118,6 +120,8 @@ export function PullRequestsColumn({
   titlebarControls: ReactNode;
   rightPanelOpen: boolean;
   maximizedAway: boolean;
+  /** The selected pull request sits beside a narrow list instead of over a wide one. */
+  split: boolean;
   listBody: ReactNode;
   scrollRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -125,7 +129,9 @@ export function PullRequestsColumn({
   const resolve = useMessages();
   const contentArea = workspaceAreaProps("pull-requests", 1, gt`Pull requests`);
   const markerRef = useRef<HTMLDivElement | null>(null);
-  const [condensed, setCondensed] = useState(false);
+  const [scrolledPastSearch, setCondensed] = useState(false);
+  // A split list keeps its search in place, so its header never takes over.
+  const condensed = scrolledPastSearch && !split;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- IntersectionObserver on the scroll marker condenses the topbar
   useEffect(() => {
     const marker = markerRef.current;
@@ -173,18 +179,35 @@ export function PullRequestsColumn({
     input.setSelectionRange(input.value.length, input.value.length);
   }, [condensed]);
 
+  const hostMenu = (
+    <PullRequestCompactFilterMenu
+      label={gt`Filter by provider`}
+      outlined
+      iconOnly={host !== undefined && !split}
+      triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
+      triggerLabel={gt({ context: "all providers" })`All`}
+      value={host ?? ""}
+      options={hostMenuOptions}
+      onChange={(next) => onHost(next === "" ? undefined : next)}
+    />
+  );
+
   return (
     <div
       {...contentArea}
       inert={maximizedAway}
       className={cn(
         "@container/pr-list flex min-h-0 min-w-0 flex-col overflow-x-hidden bg-background",
-        maximizedAway ? "w-0 flex-none" : "flex-1",
+        maximizedAway
+          ? "w-0 flex-none"
+          : split
+            ? "w-98 flex-none border-e border-border"
+            : "flex-1",
       )}
     >
       <WorkspacePageHeader
         electron={isElectron}
-        reserveNativeControls={!rightPanelOpen}
+        reserveNativeControls={!rightPanelOpen && !split}
         className="relative bg-background"
       >
         {titlebarControls}
@@ -244,33 +267,39 @@ export function PullRequestsColumn({
             <PullRequestRefreshControl compact refreshing={refreshing} onRefresh={onRefresh} />
           </div>
         ) : null}
-        {rightPanelControl}
+        {split ? (
+          <div className="flex shrink-0 items-center">
+            <CompactListContext value>
+              {sortMenu}
+              {filtersMenu}
+              {savedViewsMenu}
+              {hostMenuOptions.length > 2 ? hostMenu : null}
+            </CompactListContext>
+            <PullRequestRefreshControl compact refreshing={refreshing} onRefresh={onRefresh} />
+          </div>
+        ) : (
+          rightPanelControl
+        )}
       </WorkspacePageHeader>
 
       <div
         ref={scrollRef}
         className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
       >
-        <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+        <WorkspacePageContainer
+          width="expanded"
+          className={cn("min-h-full gap-4", split && "px-3 pt-2 sm:px-3")}
+        >
           <div className="flex flex-col gap-3">
             <div ref={inFlowSearchRef} className="flex flex-wrap items-center gap-2">
               <div className="min-w-0 basis-full @lg/pr-list:min-w-48 @lg/pr-list:basis-0 @lg/pr-list:flex-1">
                 {searchInput}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className={cn("flex flex-wrap items-center gap-2", split && "hidden")}>
                 {sortMenu}
                 {filtersMenu}
                 {savedViewsMenu}
-                <PullRequestCompactFilterMenu
-                  label={gt`Filter by provider`}
-                  outlined
-                  iconOnly={host !== undefined}
-                  triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
-                  triggerLabel={gt({ context: "all providers" })`All`}
-                  value={host ?? ""}
-                  options={hostMenuOptions}
-                  onChange={(next) => onHost(next === "" ? undefined : next)}
-                />
+                {hostMenu}
                 <div className={cn("flex", condensed && "invisible")}>
                   <PullRequestRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
                 </div>
@@ -279,7 +308,7 @@ export function PullRequestsColumn({
             <div ref={markerRef} aria-hidden className="-mt-3 h-px w-full" />
           </div>
 
-          {listBody}
+          <CompactListContext value={split}>{listBody}</CompactListContext>
         </WorkspacePageContainer>
       </div>
     </div>

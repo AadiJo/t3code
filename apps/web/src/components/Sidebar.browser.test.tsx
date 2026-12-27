@@ -1,4 +1,5 @@
 import appCss from "../index.css?inline";
+import { CARD_STORED_SIDEBAR_ROW_LAYOUT } from "@t3tools/shared/sidebarRowLayout";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -1143,15 +1144,20 @@ function overflowingParts(card: HTMLElement) {
 describe("sidebar thread card layout", () => {
   const states = ["plain", "long", "linked", "working", "pinned"] as const;
   const RUNNING_TERMINALS = ["term-1"];
-  // Heights per thread state, in the order above, including the li's py-0.5.
+  // Heights per thread state, in the order above, including the li's padding.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [33, 33, 33, 33, 33] },
+    {
+      name: "three-line card",
+      layout: CARD_STORED_SIDEBAR_ROW_LAYOUT,
+      heights: [82, 82, 82, 82, 82],
+    },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [33, 33, 33, 33, 33],
     },
     {
       name: "everything on one line",
@@ -1172,7 +1178,7 @@ describe("sidebar thread card layout", () => {
         bottom: [],
         hidden: ["environment"],
       },
-      heights: [40, 40, 40, 40, 40],
+      heights: [33, 33, 33, 33, 33],
     },
     {
       name: "fixed height",
@@ -1242,14 +1248,18 @@ describe("sidebar thread card layout", () => {
     {
       // Under Fit, only the long title takes a second line; the hint stays at one line.
       name: "title wrapping onto two lines",
-      layout: { middle: ["title:wrap"] },
+      layout: { ...CARD_STORED_SIDEBAR_ROW_LAYOUT, middle: ["title:wrap"] },
       heights: [82, 102, 82, 82, 82],
       reserved: [82, 82, 82, 82, 82],
     },
     {
       // Same height reserves the second line on every card.
       name: "title wrapping, same height",
-      layout: { middle: ["title:wrap"], keep: ["middle", "bottom"] },
+      layout: {
+        ...CARD_STORED_SIDEBAR_ROW_LAYOUT,
+        middle: ["title:wrap"],
+        keep: ["middle", "bottom"],
+      },
       heights: [102, 102, 102, 102, 102],
     },
     {
@@ -1269,7 +1279,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer"],
         middle: ["title"],
-        bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
+        bottom: ["environment", "branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
         hidden: ["time"],
       },
       heights: [82, 82, 82, 82, 82],
@@ -1342,7 +1352,11 @@ describe("sidebar thread card layout", () => {
     stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarRowLayout: layout,
+      sidebarRowLayoutSetAt: "2027-01-01T00:00:00.000Z",
+    });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");
@@ -1455,7 +1469,8 @@ describe("sidebar thread card layout", () => {
       const reserved =
         Number.parseFloat(getComputedStyle(item).containIntrinsicSize.replace("auto ", "")) / scale;
       expect(Math.round(item.getBoundingClientRect().height / scale), state).toBe(heights[index]);
-      expect(reserved + 4, `${state} reserved`).toBe(
+      // One-line rows leave a 1px gap; cards pad 2px above and below.
+      expect(reserved + (heights[index] === 33 ? 1 : 4), `${state} reserved`).toBe(
         ("reserved" in row ? row.reserved : heights)[index],
       );
       expect(overflowingParts(card), state).toEqual([]);

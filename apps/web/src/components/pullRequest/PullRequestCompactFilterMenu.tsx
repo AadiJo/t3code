@@ -10,6 +10,7 @@ import {
   type PullRequestFilterOption,
 } from "./PullRequestListFilters";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ListToolbarButton, ListToolbarLabel } from "../listToolbar";
 
 export function PullRequestCompactFilterMenu<Value extends string>({
   label,
@@ -45,8 +46,10 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         }
         title={iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : undefined}
         render={
-          outlined ? (
-            <Button variant="outline" size={iconOnly ? "icon" : small ? "xs" : "default"} />
+          outlined && !iconOnly && !small ? (
+            <ListToolbarButton />
+          ) : outlined ? (
+            <Button variant="outline" size={iconOnly ? "icon" : "xs"} />
           ) : (
             <Button variant="ghost-muted" size="sm" />
           )
@@ -58,7 +61,13 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         ) : triggerLabel ? (
           <>
             {triggerIcon}
-            <span>{triggerLabel}</span>
+            {outlined && !small ? (
+              <ListToolbarLabel>
+                <span>{triggerLabel}</span>
+              </ListToolbarLabel>
+            ) : (
+              <span>{triggerLabel}</span>
+            )}
           </>
         ) : (
           <>

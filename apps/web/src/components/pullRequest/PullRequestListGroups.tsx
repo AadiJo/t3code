@@ -3,9 +3,10 @@ import type { PullRequestAction } from "@t3tools/contracts/pullRequest";
 import { type EnvironmentPullRequestEntry } from "@t3tools/client-runtime/pull-request-list-merge";
 import { EyeIcon, LayersIcon, PenLineIcon, UsersIcon, type LucideIcon } from "lucide-react";
 import { useMessages } from "gt-react";
-import { Fragment, useDeferredValue, type RefCallback } from "react";
+import { Fragment, use, useDeferredValue, type RefCallback } from "react";
 
 import { cn } from "~/lib/utils";
+import { CompactListContext } from "../listToolbar";
 import { Separator } from "../ui/separator";
 import {
   pullRequestEntryKey,
@@ -92,6 +93,7 @@ export function PullRequestListGroups({
   sweepingKeys: ReadonlySet<string>;
   onCloseSweepStart: (entry: EnvironmentPullRequestEntry, event: PointerEvent) => void;
 }) {
+  const compact = use(CompactListContext);
   // Every row mounts tooltips and actions; painting a first screenful before the rest keeps
   // opening the page from blocking on the whole list.
   const shownGroups = useDeferredValue(groups, firstPaintGroups(groups));
@@ -112,7 +114,7 @@ export function PullRequestListGroups({
               const environmentLabel = environmentLabels?.get(entry.environmentId);
               return (
                 <Fragment key={entryKey}>
-                  {index > 0 ? <Separator /> : null}
+                  {index > 0 && !compact ? <Separator /> : null}
                   <PullRequestRow
                     statsKey={entryKey}
                     statsRef={statsRef}

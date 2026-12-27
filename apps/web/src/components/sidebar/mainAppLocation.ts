@@ -14,6 +14,31 @@ export function isAppModalPage(pathname: string) {
   );
 }
 
+export type AppTab = "threads" | "pull-requests" | "issues" | "usage" | "settings";
+
+// Top to bottom on the left strip; the page animation follows this order.
+const APP_TAB_ORDER: readonly AppTab[] = [
+  "threads",
+  "pull-requests",
+  "issues",
+  "usage",
+  "settings",
+];
+
+/** The left strip's tab for a path. Every tab but Threads fills the window beside the strip. */
+export function resolveAppTab(pathname: string): AppTab {
+  const page = pathname.split("/")[1];
+  return APP_TAB_ORDER.find((tab) => tab !== "threads" && tab === page) ?? "threads";
+}
+
+/** View transition types for a move between tabs, or false when the tab stays the same. */
+export function appTabTransitionTypes(from: string | undefined, to: string) {
+  if (from === undefined || isShellLessPage(from) || isShellLessPage(to)) return false;
+  const move =
+    APP_TAB_ORDER.indexOf(resolveAppTab(to)) - APP_TAB_ORDER.indexOf(resolveAppTab(from));
+  return move === 0 ? false : ["app-tab", move > 0 ? "app-tab-down" : "app-tab-up"];
+}
+
 export function isSidebarUtilityPage(pathname: string) {
   return (
     pathname.startsWith("/projects/") ||

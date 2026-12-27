@@ -81,6 +81,14 @@ import { PullRequestsUnavailableState } from "~/components/pullRequest/PullReque
 import { RightPanelTabs, type RightPanelTabsHandle } from "~/components/RightPanelTabs";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
+import {
+  ListDetailEmpty,
+  ListToolbarButton,
+  CompactListContext,
+  ListToolbarLabel,
+  useListDetailSplit,
+} from "../listToolbar";
+import { cn } from "~/lib/utils";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { PanelLayoutControls } from "~/components/chat/PanelLayoutControls";
 import { Button } from "~/components/ui/button";
@@ -448,7 +456,10 @@ export function IssuesPage() {
     selectedSurface?.kind === "issue" || selectedSurface?.kind === "pull-request"
       ? selectedSurface
       : null;
-  const { active: panelAnimationsActive, durationMs } = usePanelAnimationSettings();
+  const split = useListDetailSplit();
+  const { active: animatePanels, durationMs } = usePanelAnimationSettings();
+  // Beside the list the detail swaps in place; only the overlaid panel slides.
+  const panelAnimationsActive = animatePanels && !split;
   const presenceValue = { activeSurface: panelSurface, surfaces: rightPanelState.surfaces };
   const presence = usePanelPresence(
     rightPanelState.isOpen && panelSurface !== null,
@@ -727,7 +738,7 @@ export function IssuesPage() {
             {group.rows.map((row, index) => {
               return (
                 <Fragment key={`${row.environmentId}:${issueEntryKey(row)}`}>
-                  {index > 0 ? <Separator /> : null}
+                  {index > 0 && !split ? <Separator /> : null}
                   <IssueRow
                     entry={row}
                     selected={row === panelListEntry}
@@ -774,16 +785,87 @@ export function IssuesPage() {
     </div>
   );
 
+  const listMenus = (
+    <>
+      <PullRequestCompactFilterMenu
+        label={gt`Sort issues`}
+        triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
+        triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
+        outlined
+        value={search.order ?? "updated"}
+        options={resolveFilterOptions(SORT_OPTIONS, resolve)}
+        onChange={(order) => updateSearch({ order: order === "created" ? "created" : undefined })}
+      />
+      <IssueFiltersMenu
+        state={search.status}
+        stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
+        onState={(status) => updateSearch({ status })}
+        involvement={search.who}
+        involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
+        onInvolvement={(who) => updateSearch({ who })}
+        scopes={filterScopes}
+        labels={search.label ?? []}
+        onLabels={(label) => updateSearch({ label })}
+        assignee={search.assignee}
+        onAssignee={(assignee) => updateSearch({ assignee })}
+        projects={filterProjects}
+        hiddenProjects={hiddenProjects}
+        onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
+      />
+      <SavedViewsMenu
+        kind={ISSUE_SAVED_VIEWS}
+        preferences={search}
+        onApply={(view) =>
+          // Explicit clears replace the old list scope; the selected issue stays open.
+          updateSearch({
+            who: view.who,
+            status: view.status,
+            hideProjects: view.hideProjects,
+            host: view.host,
+            q: view.q,
+            label: view.label,
+            assignee: view.assignee,
+            order: view.order,
+          })
+        }
+      />
+      {hostOptions.length > 1 ? (
+        <FilterMenu
+          label={gt`Filter by tracker`}
+          value={search.host ?? ""}
+          options={hostOptions}
+          onChange={(host) => updateSearch({ host: host || undefined })}
+        />
+      ) : null}
+    </>
+  );
+  const refreshButton = (
+    <Button
+      size={split ? "icon-sm" : "icon"}
+      variant={split ? "ghost-muted" : "outline"}
+      aria-label={gt`Refresh issues`}
+      onClick={list.refresh}
+      disabled={list.isPending}
+    >
+      <RefreshIcon size="md" refreshing={list.isPending} />
+    </Button>
+  );
+
   return (
     <SidebarInset
       {...workspaceAreaProps("issues", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="relative flex min-h-0 flex-1">
-        <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+        <div
+          className={cn(
+            "@container/issue-list flex min-h-0 min-w-0 flex-col overflow-x-hidden bg-background",
+            split ? "w-98 flex-none border-e border-border" : "flex-1",
+          )}
+        >
           <WorkspacePageHeader
             electron={isElectron}
-            reserveNativeControls={!rightPanelState.isOpen}
+            reserveNativeControls={!rightPanelState.isOpen && !split}
             className="relative bg-background"
           >
             <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
@@ -794,32 +876,47 @@ export function IssuesPage() {
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
-            <div
-              className="flex items-center gap-1 [-webkit-app-region:no-drag]"
-              data-workspace-titlebar-controls
-            >
-              <PanelLayoutControls
-                showTerminalControl={false}
-                showThreadPanelControl={false}
-                terminalAvailable={false}
-                terminalOpen={false}
-                terminalShortcutLabel={null}
-                threadPanelOpen={false}
-                threadPanelPresentation="inline"
-                threadPanelShortcutLabel={null}
-                onToggleThreadPanel={() => undefined}
-                rightPanelAvailable={panelSurface !== null}
-                rightPanelOpen={rightPanelState.isOpen}
-                rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
-                rightPanelUnavailableLabel={gt`Select an issue first`}
-                onToggleTerminal={() => undefined}
-                onToggleRightPanel={toggleRightPanel}
-              />
-            </div>
+            {split ? (
+              <div className="flex shrink-0 items-center">
+                <CompactListContext value>
+                  {listMenus}
+                  {refreshButton}
+                </CompactListContext>
+              </div>
+            ) : (
+              <div
+                className="flex items-center gap-1 [-webkit-app-region:no-drag]"
+                data-workspace-titlebar-controls
+              >
+                <PanelLayoutControls
+                  showTerminalControl={false}
+                  showThreadPanelControl={false}
+                  terminalAvailable={false}
+                  terminalOpen={false}
+                  terminalShortcutLabel={null}
+                  threadPanelOpen={false}
+                  threadPanelPresentation="inline"
+                  threadPanelShortcutLabel={null}
+                  onToggleThreadPanel={() => undefined}
+                  rightPanelAvailable={panelSurface !== null}
+                  rightPanelOpen={rightPanelState.isOpen}
+                  rightPanelShortcutLabel={shortcutLabelForCommand(
+                    keybindings,
+                    "rightPanel.toggle",
+                  )}
+                  rightPanelUnavailableLabel={gt`Select an issue first`}
+                  onToggleTerminal={() => undefined}
+                  onToggleRightPanel={toggleRightPanel}
+                />
+              </div>
+            )}
           </WorkspacePageHeader>
 
           <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
-            <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+            <WorkspacePageContainer
+              width="expanded"
+              className={cn("min-h-full gap-4", split && "px-3 pt-2 sm:px-3")}
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
                   <PullRequestSearchInput
@@ -834,69 +931,10 @@ export function IssuesPage() {
                     onSubmit={updateQuery}
                   />
                 </div>
-                <PullRequestCompactFilterMenu
-                  label={gt`Sort issues`}
-                  triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-                  triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
-                  outlined
-                  value={search.order ?? "updated"}
-                  options={resolveFilterOptions(SORT_OPTIONS, resolve)}
-                  onChange={(order) =>
-                    updateSearch({ order: order === "created" ? "created" : undefined })
-                  }
-                />
-                <IssueFiltersMenu
-                  state={search.status}
-                  stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
-                  onState={(status) => updateSearch({ status })}
-                  involvement={search.who}
-                  involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-                  onInvolvement={(who) => updateSearch({ who })}
-                  scopes={filterScopes}
-                  labels={search.label ?? []}
-                  onLabels={(label) => updateSearch({ label })}
-                  assignee={search.assignee}
-                  onAssignee={(assignee) => updateSearch({ assignee })}
-                  projects={filterProjects}
-                  hiddenProjects={hiddenProjects}
-                  onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
-                />
-                <SavedViewsMenu
-                  kind={ISSUE_SAVED_VIEWS}
-                  preferences={search}
-                  onApply={(view) =>
-                    // Explicit clears replace the old list scope; the selected issue stays open.
-                    updateSearch({
-                      who: view.who,
-                      status: view.status,
-                      hideProjects: view.hideProjects,
-                      host: view.host,
-                      q: view.q,
-                      label: view.label,
-                      assignee: view.assignee,
-                      order: view.order,
-                    })
-                  }
-                />
-                {hostOptions.length > 1 ? (
-                  <FilterMenu
-                    label={gt`Filter by tracker`}
-                    value={search.host ?? ""}
-                    options={hostOptions}
-                    onChange={(host) => updateSearch({ host: host || undefined })}
-                  />
-                ) : null}
-                <Button
-                  size="icon"
-                  variant="outline"
-                  aria-label={gt`Refresh issues`}
-                  onClick={list.refresh}
-                  disabled={list.isPending}
-                >
-                  <RefreshIcon size="md" refreshing={list.isPending} />
-                </Button>
+                {split ? null : listMenus}
+                {split ? null : refreshButton}
               </div>
-              {listBody}
+              <CompactListContext value={split}>{listBody}</CompactListContext>
             </WorkspacePageContainer>
           </div>
         </div>
@@ -909,6 +947,7 @@ export function IssuesPage() {
             ref={rightPanelTabsRef}
             mode="inline"
             open={rightPanelState.isOpen}
+            maximized={split}
             keybindings={keybindings}
             getShortcutContext={getShortcutContext}
             widthStorageKey="t3code:issue-panel-width"
@@ -1012,6 +1051,12 @@ export function IssuesPage() {
               )}
             </PullRequestMarkdownPanelContext>
           </RightPanelTabs>
+        ) : split ? (
+          <ListDetailEmpty
+            icon={<IssueGlyph.issue />}
+            title={gt`No issue selected`}
+            description={gt`Pick one from the list to read it here.`}
+          />
         ) : null}
       </div>
     </SidebarInset>
@@ -1033,9 +1078,11 @@ function FilterMenu<Value extends string>({
   if (!current) return null;
   return (
     <Menu>
-      <MenuTrigger aria-label={`${label}: ${current.label}`} render={<Button variant="outline" />}>
+      <MenuTrigger aria-label={`${label}: ${current.label}`} render={<ListToolbarButton />}>
         <PullRequestFilterOptionIcon option={current} />
-        <span className="truncate">{current.label}</span>
+        <ListToolbarLabel>
+          <span className="truncate">{current.label}</span>
+        </ListToolbarLabel>
       </MenuTrigger>
       <MenuPopup align="start">
         <MenuRadioGroup value={value} onValueChange={(next) => onChange(next as Value)}>

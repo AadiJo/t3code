@@ -153,6 +153,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-opacity: 80%;
   --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
+  --app-rail-width: 3.5rem;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
   --workspace-titlebar-control-size: 2rem;
@@ -1370,7 +1371,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --update-foreground: var(--primary);
   /* Keep every sidebar primitive on the same light surface hierarchy, including
      portaled mobile sheets and settings navigation outside the app sidebar. */
-  --sidebar: var(--color-zinc-50);
+  --sidebar: #eeeeef;
   --sidebar-foreground: var(--foreground);
   --sidebar-muted-foreground: var(--muted-foreground);
   --sidebar-control-surface: var(--color-zinc-100);
@@ -1425,7 +1426,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
     --update-foreground: var(--color-blue-400);
-    --sidebar: var(--card);
+    --sidebar: #111112;
     --sidebar-control-surface: var(--muted);
     --sidebar-row-hover: var(--accent);
     --sidebar-row-active: var(--accent);
@@ -1436,9 +1437,235 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* The window frame: a left strip, the sidebar, and one raised panel that holds the page.
+   Phones keep the page edge to edge and carry the strip in the sidebar sheet. */
+/* The panel's own edge separates it from the sidebar. */
+[data-app-frame] [data-slot="sidebar-container"][data-app-sidebar] {
+  border: 0;
+}
+
+[data-app-frame] {
+  --app-frame-gap: 0.5rem;
+  --app-panel-radius: 0.75rem;
+  background: var(--sidebar);
+
+  @media (width >= 48rem) {
+    --sidebar-left: var(--app-rail-width);
+  }
+}
+
+.app-titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--workspace-topbar-height);
+}
+
+.app-rail-slot {
+  position: relative;
+  z-index: 20;
+  display: none;
+  flex: none;
+  background: var(--sidebar);
+
+  @media (width >= 48rem) {
+    display: flex;
+  }
+}
+
+.app-rail {
+  position: relative;
+  margin-top: var(--workspace-topbar-height);
+  isolation: isolate;
+}
+
+.app-rail [data-app-tab-active] {
+  anchor-name: --app-tab;
+
+  &,
+  & svg {
+    color: var(--sidebar-foreground);
+  }
+
+  &:not(:active) {
+    background: none;
+  }
+}
+
+/* One pill for every tab, so it glides to the one that opens. */
+.app-rail-pill {
+  position: absolute;
+  z-index: -1;
+  top: anchor(top);
+  left: anchor(left);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  border-radius: var(--control-radius);
+  background: var(--sidebar-row-active);
+  position-anchor: --app-tab;
+  position-visibility: anchors-valid;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: top 280ms cubic-bezier(0.22, 0.8, 0.2, 1);
+  }
+}
+
+.app-panel {
+  background: var(--background);
+
+  @media (width >= 48rem) {
+    --app-panel-top: var(--app-frame-gap);
+    /* The strip holds the sidebar toggle, so a collapsed sidebar leaves nothing to clear. */
+    --workspace-titlebar-content-left: var(--workspace-gutter-start);
+
+    /* Keeps `fixed` titlebar controls inside the panel. */
+    contain: layout;
+    height: calc(100dvh - var(--app-panel-top) - var(--app-frame-gap));
+    margin: var(--app-panel-top) var(--app-frame-gap) 0 0;
+    border-radius: var(--app-panel-radius);
+    box-shadow: 0 0 0 1px var(--contrast-sidebar-border);
+    overflow: clip;
+
+    & > [data-slot="sidebar-inset"] {
+      height: 100%;
+    }
+  }
+}
+
+@media (width >= 48rem) {
+  /* Window buttons over the frame: the header lines up with the sidebar toggle beside them. */
+  [data-app-frame] .app-panel {
+    --workspace-topbar-height: calc(52px - 2 * var(--app-frame-gap));
+  }
+
+  /* Nothing sits beside a full page's header, so it takes a roomier height. */
+  [data-app-frame][data-app-page] .app-panel {
+    --workspace-topbar-height: 48px;
+  }
+
+  [data-app-frame]:not([data-window-buttons]) {
+    --workspace-controls-left: calc(
+      (var(--app-rail-width) - var(--workspace-titlebar-control-size)) / 2
+    );
+  }
+
+  /* macOS buttons are wider than the strip, so without a sidebar the panel starts under them. */
+  [data-app-frame][data-window-buttons][data-sidebar-state="collapsed"]:not(
+      [data-sidebar-drag-state="expanded"]
+    )
+    .app-panel {
+    --app-panel-top: calc(52px - var(--app-frame-gap));
+    --workspace-topbar-height: 48px;
+  }
+
+  /* Native buttons sit in the page header, so the panel meets the window's top and right edges. */
+  .wco [data-app-frame]:not([data-window-buttons]) .app-panel {
+    --app-panel-top: 0px;
+    --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
+
+    height: 100dvh;
+    margin: 0;
+    border-radius: var(--app-panel-radius) 0 0 var(--app-panel-radius);
+  }
+}
+
+/* Switching tabs on the left strip: the new page slides in from the side it sits on, while the
+   panel resizes around the sidebar. */
+html:active-view-transition-type(app-tab) {
+  --app-tab-shift: 1.125rem;
+  --app-tab-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+
+  &::view-transition {
+    pointer-events: none;
+  }
+
+  .app-panel {
+    view-transition-name: app-panel;
+  }
+
+  [data-slot="sidebar-container"][data-app-sidebar] {
+    view-transition-name: app-sidebar;
+  }
+
+  .app-rail-slot {
+    view-transition-name: app-rail;
+  }
+
+  &::view-transition-old(root),
+  &::view-transition-old(app-rail) {
+    display: none;
+  }
+
+  &::view-transition-new(root),
+  &::view-transition-new(app-rail) {
+    animation: none;
+  }
+
+  &::view-transition-group(app-rail) {
+    z-index: 1;
+  }
+
+  &::view-transition-group(app-panel),
+  &::view-transition-group(app-sidebar) {
+    animation-duration: 300ms;
+    animation-timing-function: var(--app-tab-ease);
+  }
+
+  &::view-transition-group(app-panel) {
+    border-radius: var(--app-panel-radius);
+    background: var(--background);
+    overflow: clip;
+  }
+
+  &::view-transition-old(app-panel),
+  &::view-transition-new(app-panel) {
+    width: 100%;
+    height: 100%;
+    mix-blend-mode: normal;
+    object-fit: none;
+    object-position: left top;
+  }
+
+  &::view-transition-old(app-panel) {
+    animation: app-tab-leave 110ms linear both;
+  }
+
+  &::view-transition-new(app-panel) {
+    animation:
+      app-tab-fade 180ms linear 60ms both,
+      app-tab-slide 280ms var(--app-tab-ease) both;
+  }
+
+  &::view-transition-old(app-sidebar),
+  &::view-transition-new(app-sidebar) {
+    animation-duration: 160ms;
+    mix-blend-mode: normal;
+  }
+}
+
+html:active-view-transition-type(app-tab-up) {
+  --app-tab-shift: -1.125rem;
+}
+
+@keyframes app-tab-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes app-tab-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes app-tab-slide {
+  from {
+    transform: translateY(var(--app-tab-shift));
+  }
+}
+
 /* Keep both sidebar implementations (default and legacy) on the same quiet
-   zinc hierarchy: zinc-50 navigation, zinc-25 hover, and white selected/raised
-   surfaces. */
+   hierarchy: a gray frame, with darker hover and selected rows. */
 [data-app-sidebar] {
   --background: var(--color-zinc-25);
   --foreground: var(--color-zinc-900);
@@ -1450,13 +1677,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --muted-foreground: var(--color-zinc-500);
   --border: var(--color-zinc-200);
   --input: var(--color-zinc-300);
-  --sidebar: var(--color-zinc-50);
+  --sidebar: #eeeeef;
   --sidebar-foreground: var(--color-zinc-900);
   --sidebar-muted-foreground: var(--color-zinc-500);
-  --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: var(--color-zinc-25);
-  --sidebar-row-active: var(--color-white);
-  --sidebar-row-selected: var(--color-white);
+  --sidebar-control-surface: var(--color-white);
+  --sidebar-row-hover: #e6e6e8;
+  --sidebar-row-active: #dfdfe2;
+  --sidebar-row-selected: #e3e3e6;
   --sidebar-border: var(--color-zinc-200);
   --sidebar-stage-fade: var(--sidebar);
 
@@ -1471,10 +1698,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --muted-foreground: #a3a3a3;
     --border: rgb(255 255 255 / 8%);
     --input: rgb(255 255 255 / 18%);
-    --sidebar: var(--card);
+    --sidebar: #111112;
     --sidebar-foreground: var(--foreground);
     --sidebar-muted-foreground: var(--muted-foreground);
-    --sidebar-control-surface: var(--muted);
+    --sidebar-control-surface: #1b1b1d;
     --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 8%, transparent);
     --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
     --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
