@@ -154,6 +154,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
   --app-rail-width: 3.5rem;
+  /* The left column of Pull requests, Issues and Usage; narrow windows keep room for the rest. */
+  --app-side-panel-width: min(36.75rem, 45%);
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
   --workspace-titlebar-control-size: 2rem;
@@ -1439,6 +1441,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* The window frame: a left strip, the sidebar, and one raised panel that holds the page.
    Phones keep the page edge to edge and carry the strip in the sidebar sheet. */
+/* A full page hides the sidebar at once. `none` also cancels a slide that a layout read during
+   the page switch already started, which a zero duration would let run. */
+[data-app-page] :is([data-slot="sidebar-container"], [data-slot="sidebar-gap"]) {
+  transition-property: none;
+}
+
 /* The panel's own edge separates it from the sidebar. */
 [data-app-frame] [data-slot="sidebar-container"][data-app-sidebar] {
   border: 0;

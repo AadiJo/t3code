@@ -201,7 +201,7 @@ export function PullRequestsColumn({
         maximizedAway
           ? "w-0 flex-none"
           : split
-            ? "w-98 flex-none border-e border-border"
+            ? "w-(--app-side-panel-width) flex-none border-e border-border"
             : "flex-1",
       )}
     >

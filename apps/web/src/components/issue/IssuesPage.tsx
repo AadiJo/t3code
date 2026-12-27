@@ -860,7 +860,7 @@ export function IssuesPage() {
         <div
           className={cn(
             "@container/issue-list flex min-h-0 min-w-0 flex-col overflow-x-hidden bg-background",
-            split ? "w-98 flex-none border-e border-border" : "flex-1",
+            split ? "w-(--app-side-panel-width) flex-none border-e border-border" : "flex-1",
           )}
         >
           <WorkspacePageHeader
