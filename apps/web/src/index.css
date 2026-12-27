@@ -1447,7 +1447,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 [data-app-frame] {
   --app-frame-gap: 0.5rem;
   --app-panel-radius: 0.75rem;
-  background: var(--sidebar);
+  background: var(--surface-grain) var(--sidebar);
+  background-size: var(--surface-grain-size);
 
   @media (width >= 48rem) {
     --sidebar-left: var(--app-rail-width);
@@ -1465,7 +1466,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   z-index: 20;
   display: none;
   flex: none;
-  background: var(--sidebar);
+  /* Same grain as the sidebar, or the strip reads as a darker band beside it. */
+  background: var(--surface-grain) var(--sidebar);
+  background-size: var(--surface-grain-size);
 
   @media (width >= 48rem) {
     display: flex;
@@ -1491,7 +1494,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* One pill for every tab, so it glides to the one that opens. */
 .app-rail-pill {
   position: absolute;
   z-index: -1;
@@ -1503,10 +1505,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   background: var(--sidebar-row-active);
   position-anchor: --app-tab;
   position-visibility: anchors-valid;
-
-  @media (prefers-reduced-motion: no-preference) {
-    transition: top 280ms cubic-bezier(0.22, 0.8, 0.2, 1);
-  }
 }
 
 .app-panel {
@@ -1565,102 +1563,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     height: 100dvh;
     margin: 0;
     border-radius: var(--app-panel-radius) 0 0 var(--app-panel-radius);
-  }
-}
-
-/* Switching tabs on the left strip: the new page slides in from the side it sits on, while the
-   panel resizes around the sidebar. */
-html:active-view-transition-type(app-tab) {
-  --app-tab-shift: 1.125rem;
-  --app-tab-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
-
-  &::view-transition {
-    pointer-events: none;
-  }
-
-  .app-panel {
-    view-transition-name: app-panel;
-  }
-
-  [data-slot="sidebar-container"][data-app-sidebar] {
-    view-transition-name: app-sidebar;
-  }
-
-  .app-rail-slot {
-    view-transition-name: app-rail;
-  }
-
-  &::view-transition-old(root),
-  &::view-transition-old(app-rail) {
-    display: none;
-  }
-
-  &::view-transition-new(root),
-  &::view-transition-new(app-rail) {
-    animation: none;
-  }
-
-  &::view-transition-group(app-rail) {
-    z-index: 1;
-  }
-
-  &::view-transition-group(app-panel),
-  &::view-transition-group(app-sidebar) {
-    animation-duration: 300ms;
-    animation-timing-function: var(--app-tab-ease);
-  }
-
-  &::view-transition-group(app-panel) {
-    border-radius: var(--app-panel-radius);
-    background: var(--background);
-    overflow: clip;
-  }
-
-  &::view-transition-old(app-panel),
-  &::view-transition-new(app-panel) {
-    width: 100%;
-    height: 100%;
-    mix-blend-mode: normal;
-    object-fit: none;
-    object-position: left top;
-  }
-
-  &::view-transition-old(app-panel) {
-    animation: app-tab-leave 110ms linear both;
-  }
-
-  &::view-transition-new(app-panel) {
-    animation:
-      app-tab-fade 180ms linear 60ms both,
-      app-tab-slide 280ms var(--app-tab-ease) both;
-  }
-
-  &::view-transition-old(app-sidebar),
-  &::view-transition-new(app-sidebar) {
-    animation-duration: 160ms;
-    mix-blend-mode: normal;
-  }
-}
-
-html:active-view-transition-type(app-tab-up) {
-  --app-tab-shift: -1.125rem;
-}
-
-@keyframes app-tab-leave {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes app-tab-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes app-tab-slide {
-  from {
-    transform: translateY(var(--app-tab-shift));
   }
 }
 

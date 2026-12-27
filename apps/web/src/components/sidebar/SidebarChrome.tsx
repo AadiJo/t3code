@@ -162,7 +162,7 @@ export const AppRail = memo(function AppRail() {
       aria-label={gt`App`}
       data-app-sidebar=""
       data-app-rail=""
-      className="app-rail flex w-(--app-rail-width) shrink-0 flex-col items-center justify-between bg-sidebar pt-1 pb-3 text-sidebar-foreground"
+      className="app-rail flex w-(--app-rail-width) shrink-0 flex-col items-center justify-between pt-1 pb-3 text-sidebar-foreground"
     >
       <span aria-hidden className="app-rail-pill" />
       <ul className="flex flex-col gap-1.5">
