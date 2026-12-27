@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { CARD_STORED_SIDEBAR_ROW_LAYOUT } from "@t3tools/shared/sidebarRowLayout";
 import {
+  currentStoredSidebarRowLayout,
   insertSidebarRowSpacer,
   MOBILE_DEFAULT_STORED_LAYOUT,
   moveSidebarRowToken,
@@ -19,6 +21,22 @@ const LINES = ["top", "middle", "bottom", "hidden"] as const;
 const VISIBLE_LINES = ["top", "middle", "bottom"] as const;
 
 describe("stored thread row layouts", () => {
+  const card = { ...CARD_STORED_SIDEBAR_ROW_LAYOUT, keep: ["middle", "bottom"] };
+  it.each([
+    ["the old default card", card, "2026-12-23T23:26:13.628Z", {}],
+    ["that card chosen again later", card, "2027-01-02T00:00:00.000Z", card],
+    [
+      "an arranged card",
+      { ...card, top: ["title"], middle: [] },
+      "",
+      { ...card, top: ["title"], middle: [] },
+    ],
+  ])("moves only an untouched default to one line: %s", (_, stored, setAt, expected) => {
+    expect(
+      currentStoredSidebarRowLayout({ sidebarRowLayout: stored, sidebarRowLayoutSetAt: setAt }),
+    ).toEqual(expected);
+  });
+
   it.each([
     {
       name: "unknown ids, junk, and bad forms",

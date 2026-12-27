@@ -6,6 +6,8 @@ import { RotateCcwIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
+import { isElectron } from "../env";
+import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
@@ -171,7 +173,7 @@ function SettingsContentLayout() {
       <div className="relative flex min-h-0 flex-1">
         <SettingsSidebarNav pathname={navPathname} />
         <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
+          <WorkspacePageHeader electron={isElectron}>
             <SettingsBreadcrumb pathname={pathname} />
             <div className="ms-auto flex shrink-0 items-center gap-1">
               {pathname === "/settings/general" ? (
@@ -181,7 +183,7 @@ function SettingsContentLayout() {
               ) : null}
               <AppRouteModalClose />
             </div>
-          </header>
+          </WorkspacePageHeader>
           <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
             <SettingsScopeBoundary pathname={pathname}>
               <Outlet />

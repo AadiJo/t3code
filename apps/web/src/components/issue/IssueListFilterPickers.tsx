@@ -10,7 +10,8 @@ import { FolderGit2Icon, LayersIcon, ListFilterIcon, TagIcon, UserIcon } from "l
 import { T, useGT, plural, part } from "gt-react";
 import { useState, type ReactNode } from "react";
 
-import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
+import { ListToolbarButton, ListToolbarLabel } from "../listToolbar";
 import {
   Menu,
   MenuCheckboxItem,
@@ -73,16 +74,18 @@ export function IssueFiltersMenu(props: {
   const scopes = open ? props.scopes : [];
   return (
     <Menu onOpenChange={setOpen}>
-      <MenuTrigger render={<Button variant="outline" />}>
-        <ListFilterIcon className="size-4" />
-        <span>
-          <T>Filters</T>
-        </span>
-        {count > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
-            {count}
+      <MenuTrigger render={<ListToolbarButton />}>
+        <ListFilterIcon className={cn("size-4", count > 0 && "text-primary")} />
+        <ListToolbarLabel>
+          <span>
+            <T>Filters</T>
           </span>
-        ) : null}
+          {count > 0 ? (
+            <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+              {count}
+            </span>
+          ) : null}
+        </ListToolbarLabel>
       </MenuTrigger>
       <MenuPopup align="end" side="bottom">
         <PullRequestFilterRadioSubmenu

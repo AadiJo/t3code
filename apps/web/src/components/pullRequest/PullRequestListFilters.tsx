@@ -32,7 +32,6 @@ import { useDebouncedValue } from "~/state/queries";
 import { type EnvironmentQueryTarget, usePullRequestFilterOptions } from "~/state/pullRequests";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
-import { Button } from "../ui/button";
 
 import {
   Menu,
@@ -65,6 +64,8 @@ import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestActorAvatar } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ListToolbarButton, ListToolbarLabel } from "../listToolbar";
+import { cn } from "~/lib/utils";
 import type { Unresolved } from "~/i18n/messages";
 
 export interface PullRequestFilterOption<Value extends string> {
@@ -657,16 +658,18 @@ export function PullRequestFiltersMenu({
   ];
   return (
     <Menu onOpenChange={onOpenChange}>
-      <MenuTrigger render={<Button variant="outline" />}>
-        <ListFilterIcon className="size-4" />
-        <span>
-          <T>Filters</T>
-        </span>
-        {filterCount > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
-            {filterCount}
+      <MenuTrigger render={<ListToolbarButton />}>
+        <ListFilterIcon className={cn("size-4", filterCount > 0 && "text-primary")} />
+        <ListToolbarLabel>
+          <span>
+            <T>Filters</T>
           </span>
-        ) : null}
+          {filterCount > 0 ? (
+            <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+              {filterCount}
+            </span>
+          ) : null}
+        </ListToolbarLabel>
       </MenuTrigger>
       <MenuPopup align="end" side="bottom">
         <PullRequestFilterRadioSubmenu

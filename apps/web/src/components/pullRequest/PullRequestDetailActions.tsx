@@ -232,6 +232,7 @@ export function PullRequestPrimaryAction({
   pendingAction,
   perform,
   resolveConflicts,
+  fullWidth = false,
 }: {
   pullRequestKey: string;
   primaryAction: ReturnType<typeof resolvePullRequestPrimaryControl> | null;
@@ -245,6 +246,8 @@ export function PullRequestPrimaryAction({
   pendingAction: PullRequestAction | null;
   perform: PerformPullRequestAction;
   resolveConflicts: ReactNode;
+  /** Fills the readiness card's last row instead of sitting in the header. */
+  fullWidth?: boolean;
 }) {
   const gt = useGT();
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
@@ -257,7 +260,9 @@ export function PullRequestPrimaryAction({
           render={
             <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
               <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
+              <span className={cn(!fullWidth && "@max-[30rem]/pr-header:hidden")}>
+                {armedAutoMergeLabel}
+              </span>
             </Badge>
           }
           label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
@@ -268,16 +273,17 @@ export function PullRequestPrimaryAction({
       ) : primaryAction === "ready" ? (
         <SharedTooltipTrigger
           render={
-            <span className="inline-flex shrink-0">
+            <span className={cn("inline-flex", fullWidth ? "w-full" : "shrink-0")}>
               <Button
-                size="xs"
+                size={fullWidth ? "sm" : "xs"}
+                className={cn(fullWidth && "w-full")}
                 variant="default"
                 disabled={actionPending}
                 onClick={() => void perform("ready")}
                 aria-label={gt`Ready for review`}
               >
                 <PullRequestGlyph.pullRequest aria-hidden className="size-3.5" />
-                <span className="@max-[30rem]/pr-header:hidden">
+                <span className={cn(!fullWidth && "@max-[30rem]/pr-header:hidden")}>
                   <T>Ready for review</T>
                 </span>
               </Button>
@@ -292,9 +298,10 @@ export function PullRequestPrimaryAction({
       ) : primaryAction === "enable-auto-merge" ? (
         <SharedTooltipTrigger
           render={
-            <span className="inline-flex shrink-0">
+            <span className={cn("inline-flex", fullWidth ? "w-full" : "shrink-0")}>
               <Button
-                size="xs"
+                size={fullWidth ? "sm" : "xs"}
+                className={cn(fullWidth && "w-full")}
                 variant="default"
                 disabled={actionPending}
                 aria-disabled={mergeBlockedReason !== null || undefined}
@@ -318,7 +325,7 @@ export function PullRequestPrimaryAction({
                 ) : (
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                 )}
-                <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
+                <AnimatedWidth className={cn(!fullWidth && "@max-[30rem]/pr-header:hidden")}>
                   <span className="grid">
                     <span aria-hidden className="invisible col-start-1 row-start-1">
                       {autoMergeButtonLabel}
@@ -349,7 +356,9 @@ export function PullRequestPrimaryAction({
           render={
             <Badge size="control" variant="info" role="img" aria-label={armedAutoMergeLabel}>
               <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">{armedAutoMergeLabel}</span>
+              <span className={cn(!fullWidth && "@max-[30rem]/pr-header:hidden")}>
+                {armedAutoMergeLabel}
+              </span>
             </Badge>
           }
           label={gt`${{ label: armedAutoMergeLabel }}: the host will merge this on its own once its requirements are met`}
@@ -357,9 +366,10 @@ export function PullRequestPrimaryAction({
       ) : primaryAction === "merge" ? (
         <SharedTooltipTrigger
           render={
-            <span className="inline-flex shrink-0">
+            <span className={cn("inline-flex", fullWidth ? "w-full" : "shrink-0")}>
               <Button
-                size="xs"
+                size={fullWidth ? "sm" : "xs"}
+                className={cn(fullWidth && "w-full")}
                 variant="default"
                 disabled={actionPending}
                 aria-disabled={mergeBlockedReason !== null || undefined}
@@ -380,7 +390,7 @@ export function PullRequestPrimaryAction({
                 ) : (
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                 )}
-                <AnimatedWidth className="@max-[30rem]/pr-header:hidden">
+                <AnimatedWidth className={cn(!fullWidth && "@max-[30rem]/pr-header:hidden")}>
                   <span className="grid">
                     <span aria-hidden className="invisible col-start-1 row-start-1">
                       {selectedMergeMethodLabel}

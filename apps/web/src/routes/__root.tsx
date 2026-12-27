@@ -182,6 +182,7 @@ function RootRouteBranch() {
   // A sync IPC read; the setting only changes across a relaunch.
   const [localEnvironmentDisabled] = useState(isLocalEnvironmentDisabled);
   const isWelcome = /^\/welcome\/?$/.test(pathname);
+  const isWrapped = /^\/wrapped\/?$/.test(pathname);
   // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
   const [returningFromWelcome, setReturningFromWelcome] = useState(isWelcome);
   if (isWelcome && !returningFromWelcome) setReturningFromWelcome(true);
@@ -233,8 +234,9 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. Wrapped
+          draws over the whole window. */}
+      <AppSidebarLayout showSidebar={!isWelcome && !isWrapped}>
         <Outlet />
       </AppSidebarLayout>
       {/* Beside the layout, so a pop-out does not read the main window's sidebar state. */}

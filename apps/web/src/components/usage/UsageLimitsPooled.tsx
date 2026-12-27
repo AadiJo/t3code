@@ -703,13 +703,13 @@ function PoolWindowCard({
   const m = useMessages();
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   return (
-    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
-      <div className="flex flex-col gap-1">
+    <div className="grid items-center gap-x-6 gap-y-2 @xl/limits:grid-cols-[11rem_minmax(0,1fr)] @xl/limits:rounded-lg @xl/limits:border @xl/limits:border-border/60 @xl/limits:p-4">
+      <div className="flex flex-col gap-1 @max-xl/limits:flex-row @max-xl/limits:flex-wrap @max-xl/limits:items-baseline @max-xl/limits:justify-between">
         {label !== null ? (
           <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
         ) : null}
         <span className="flex items-baseline gap-2">
-          <span className="text-3xl font-semibold text-foreground tabular-nums">
+          <span className="text-lg font-semibold text-foreground tabular-nums @xl/limits:text-3xl">
             {usageLimitDisplayPercent(pool.remainingPercent, showUsed)}%
           </span>
           <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
@@ -736,7 +736,7 @@ function PoolWindowCard({
       </div>
       <PoolBar pool={pool} color={color} now={now} />
       {description ? (
-        <p className="text-xs text-muted-foreground md:col-span-2">{description}</p>
+        <p className="text-xs text-muted-foreground @xl/limits:col-span-2">{description}</p>
       ) : null}
     </div>
   );
@@ -868,7 +868,7 @@ export function UsageLimitsPooled({
     (link) => !pools.some((pool) => pool.driver === link.driver),
   );
   return (
-    <div className="flex flex-col gap-8">
+    <div className="@container/limits flex flex-col gap-7">
       {pools.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&

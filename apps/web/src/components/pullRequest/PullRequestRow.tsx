@@ -10,7 +10,7 @@ import {
   PullRequestSpeedActions,
   type PullRequestSpeedActionResult,
 } from "./PullRequestSpeedActions";
-import { memo, type ReactNode, type RefCallback } from "react";
+import { memo, type ReactNode, type RefCallback, use } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
@@ -35,6 +35,7 @@ import {
   reviewDecisionPresentation,
 } from "./pullRequestPresentation";
 import type { PullRequestGlyphIcon } from "./pullRequestIcons";
+import { CompactListContext } from "../listToolbar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const LABEL_SLOTS = [
@@ -44,7 +45,7 @@ const LABEL_SLOTS = [
 ] as const;
 
 function PullRequestRowLabels({ labels }: { labels: EnvironmentPullRequestEntry["labels"] }) {
-  if (labels.length === 0) return null;
+  if (use(CompactListContext) || labels.length === 0) return null;
   return (
     <span className="flex min-w-0 items-center gap-1">
       {LABEL_SLOTS.map((slot, index) => {

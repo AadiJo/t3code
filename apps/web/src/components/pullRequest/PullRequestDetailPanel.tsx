@@ -52,6 +52,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from "gt-react";
 
@@ -647,6 +648,7 @@ export function PullRequestDetailPanel({
     Partial<Record<PullRequestDetailTab, boolean>>
   >(() => condensedByScopeKey.get(tabScopeKey) ?? {});
   const condensed = condensedByTab[tab] ?? false;
+  const [mergeSlot, setMergeSlot] = useState<HTMLDivElement | null>(null);
   const scrollerByTab = useRef<Partial<Record<PullRequestDetailTab, HTMLElement | null>>>({});
   // Fresh ref callbacks would detach and reattach every scroller on each render.
   const [scrollerRefs] = useState(() => ({
@@ -1755,6 +1757,37 @@ export function PullRequestDetailPanel({
     />
   );
 
+  // On Summary the merge sits in the readiness card, and moves up here once the card scrolls away.
+  const mergeInCard =
+    tab === "summary" &&
+    !condensed &&
+    mergeSlot !== null &&
+    (primaryAction === "merge" ||
+      primaryAction === "enable-auto-merge" ||
+      primaryAction === "ready");
+  const primaryActionControl = (fullWidth = false) => (
+    <PullRequestPrimaryAction
+      fullWidth={fullWidth}
+      mergeBlockedReason={
+        mergeBlockedReason ??
+        (primaryAction === "merge" && detail?.unresolvedThreadsBlockMerge
+          ? gt`Resolve all threads before merging`
+          : null)
+      }
+      pullRequestKey={pullRequestKey}
+      primaryAction={primaryAction}
+      autoMergeArmed={autoMergeArmed}
+      armedAutoMergeLabel={armedAutoMergeLabel}
+      pendingAutoMergeLabel={pendingAutoMergeLabel}
+      selectedMergeMethod={selectedMergeMethod}
+      selectedMergeMethodLabel={selectedMergeMethodLabel}
+      statePresentation={statePresentation}
+      pendingAction={pendingAction}
+      perform={perform}
+      resolveConflicts={resolveConflictsControl}
+    />
+  );
+
   // The summary renders every comment; these change with every query state, and a new handler
   // would re-render that whole tree. They are only called from events.
   const settleRevealStable = useStableCallback(settleReveal);
@@ -1884,25 +1917,7 @@ export function PullRequestDetailPanel({
                   onApproved={refreshDetail}
                 />
               ) : null}
-              <PullRequestPrimaryAction
-                mergeBlockedReason={
-                  mergeBlockedReason ??
-                  (primaryAction === "merge" && detail.unresolvedThreadsBlockMerge
-                    ? gt`Resolve all threads before merging`
-                    : null)
-                }
-                pullRequestKey={pullRequestKey}
-                primaryAction={primaryAction}
-                autoMergeArmed={autoMergeArmed}
-                armedAutoMergeLabel={armedAutoMergeLabel}
-                pendingAutoMergeLabel={pendingAutoMergeLabel}
-                selectedMergeMethod={selectedMergeMethod}
-                selectedMergeMethodLabel={selectedMergeMethodLabel}
-                statePresentation={statePresentation}
-                pendingAction={pendingAction}
-                perform={perform}
-                resolveConflicts={resolveConflictsControl}
-              />
+              {mergeInCard ? null : primaryActionControl()}
               {checkoutControl}
               <PullRequestActionsMenu
                 environmentId={environmentId}
@@ -2456,7 +2471,9 @@ export function PullRequestDetailPanel({
                   {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
                   onRefresh={refreshDetail}
                   onRefreshChecks={refreshFromHostStable}
+                  mergeSlotRef={setMergeSlot}
                 />
+                {mergeInCard ? createPortal(primaryActionControl(true), mergeSlot) : null}
               </div>
             ) : null}
             {mountedTabs.has("guide") ? (

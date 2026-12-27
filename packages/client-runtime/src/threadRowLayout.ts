@@ -1,4 +1,5 @@
 import {
+  CARD_STORED_SIDEBAR_ROW_LAYOUT,
   DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
   SIDEBAR_ROW_ITEM_FORMS,
   SIDEBAR_ROW_LINES,
@@ -159,6 +160,34 @@ export function isDefaultSidebarRowLayout(
   return (
     stored.keep.join() === expected.keep.join() &&
     SIDEBAR_ROW_LINES.every((line) => stored[line].join() === expected[line].join())
+  );
+}
+
+const ONE_LINE_ROWS_SINCE = "2026-12-28";
+
+/**
+ * The stored layout, unless it is only the old default card, saved before rows became one line
+ * with nothing moved. Choosing that card again saves a later time, so it then stays.
+ */
+export function currentStoredSidebarRowLayout(settings: {
+  readonly sidebarRowLayout: StoredSidebarRowLayout;
+  readonly sidebarRowLayoutSetAt: string;
+}): StoredSidebarRowLayout {
+  const { sidebarRowLayout: stored, sidebarRowLayoutSetAt: setAt } = settings;
+  if (setAt >= ONE_LINE_ROWS_SINCE) return stored;
+  const { keep: _height, ...lines } = stored;
+  return isDefaultSidebarRowLayout(
+    resolveSidebarRowLayout(lines, CARD_STORED_SIDEBAR_ROW_LAYOUT),
+    CARD_STORED_SIDEBAR_ROW_LAYOUT,
+  )
+    ? {}
+    : stored;
+}
+
+/** Whether every shown item sits on the title's line. */
+export function isOneLineSidebarRowLayout(layout: SidebarRowLayout): boolean {
+  return (
+    (["top", "middle", "bottom"] as const).filter((line) => layout[line].length > 0).length === 1
   );
 }
 
