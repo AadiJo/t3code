@@ -521,7 +521,7 @@ export function UsagePage() {
             <aside
               ref={limitsRef}
               aria-label={gt`Limits`}
-              className="shrink-0 border-border px-5 py-5 max-lg:border-b lg:w-76 lg:overflow-y-auto lg:border-e"
+              className="shrink-0 border-border px-5 py-5 max-lg:border-b lg:w-(--app-side-panel-width) lg:overflow-y-auto lg:border-e"
             >
               <UsageLimitsSection
                 selectedEnvironmentIds={selectedEnvironmentIds}
