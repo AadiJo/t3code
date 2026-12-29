@@ -37,6 +37,8 @@ export interface SidebarThreadHeaderProps {
   searchResultKeys: ReadonlyArray<string>;
   searchHighlight: SearchHighlight;
   onClearSearch: () => void;
+  /** The Chat sidebar names chats, not threads. */
+  chat: boolean;
 }
 
 export function SidebarThreadHeader({
@@ -56,11 +58,13 @@ export function SidebarThreadHeader({
   searchResultKeys,
   searchHighlight,
   onClearSearch,
+  chat,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const newThreadName = chat ? gt`New chat` : gt`New thread`;
   const newThreadLabel = newThreadShortcutLabel
-    ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
-    : gt`New thread`;
+    ? `${newThreadName} (${newThreadShortcutLabel})`
+    : newThreadName;
 
   return (
     <div className="isolate flex items-center gap-1">
@@ -75,6 +79,7 @@ export function SidebarThreadHeader({
           isSearching={isSearching}
           resultKeys={searchResultKeys}
           highlight={searchHighlight}
+          chat={chat}
         />
         {isSearching ? (
           <Button
@@ -95,7 +100,7 @@ export function SidebarThreadHeader({
       <div className="flex shrink-0 items-center">
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
-          label={gt`New thread`}
+          label={newThreadName}
           tooltip={
             showNewThreadInProjectHint ? (
               <span className="flex flex-col gap-0.5">
@@ -126,6 +131,7 @@ function SidebarSearchInput({
   ...props
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
+  chat: boolean;
   query: string;
   onQueryChange: (value: string) => void;
   onFocus: () => void;
@@ -149,8 +155,10 @@ function SidebarSearchInput({
       onChange={(event) => props.onQueryChange(event.currentTarget.value)}
       onFocus={props.onFocus}
       onKeyDown={props.onKeyDown}
-      placeholder={gt({ context: "search field placeholder" })`Search`}
-      aria-label={gt`Search threads`}
+      placeholder={
+        props.chat ? gt`Search chats` : gt({ context: "search field placeholder" })`Search`
+      }
+      aria-label={props.chat ? gt`Search chats` : gt`Search threads`}
       role="combobox"
       aria-autocomplete="list"
       aria-expanded={resultsVisible}

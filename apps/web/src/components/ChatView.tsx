@@ -2987,6 +2987,7 @@ export default function ChatView(props: ChatViewProps) {
     threadDriver: lockedProvider,
     activeLatestRun,
     limitRecoveryHoldsSnooze,
+    isChat: activeProjectIsScratch,
     activeProjectCwd,
     serverConfig,
     runtimeMode,
@@ -4248,7 +4249,8 @@ export default function ChatView(props: ChatViewProps) {
                   ? null
                   : (originEnvironmentLabel ?? activeThreadShell.linkOrigin.label)
               }
-              activeProject={activeProject ?? null}
+              // Chats all share one folder, so naming it says nothing.
+              activeProject={activeProjectIsScratch ? null : (activeProject ?? null)}
               originTitle={originLink?.title ?? null}
               originDescription={originLink?.description ?? null}
               onOpenOrigin={openOriginStable}

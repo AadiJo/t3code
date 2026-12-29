@@ -1,12 +1,26 @@
-import { ChartNoAxesColumnIcon, MessagesSquareIcon, SettingsIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, HammerIcon, MessagesSquareIcon, SettingsIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { needsMcpSignIn } from "@t3tools/client-runtime/tools-settings";
 import type { ReactNode } from "react";
 import { useGT } from "gt-react";
 import { memo } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
-import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { sideChatNeedsUser, useDesktopNotifications } from "../../desktopNotifications";
+import { useScratchProject } from "../../hooks/useScratchProject";
+import { useClientSettings, useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entities";
+import {
+  openThreadTab,
+  type ThreadTab,
+  useActiveThreadTab,
+  useThreadTabs,
+} from "../../state/threadTab";
+import { useUiStateStore } from "../../uiStateStore";
+import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { sideChatParent } from "./SidebarThreadRow";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { cn } from "../../lib/utils";
@@ -29,12 +43,7 @@ import {
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
-import {
-  type AppTab,
-  isSidebarUtilityPage,
-  resolveAppTab,
-  useNavigateToMainApp,
-} from "./mainAppLocation";
+import { type AppTab, isSidebarUtilityPage, resolveAppTab } from "./mainAppLocation";
 import { SidebarNotifications } from "./SidebarNotifications";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -120,10 +129,52 @@ function AppRailItem({
   );
 }
 
+/** A thread the other tab hides needs an answer, or failed. */
+function ThreadTabDot({ tab }: { tab: ThreadTab }) {
+  const gt = useGT();
+  const threads = useQuietThreadShells();
+  const { tabOf } = useThreadTabs();
+  const delegatedUnderParent = useDelegatedUnderParent();
+  const lastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
+  const notifications = useDesktopNotifications((state) => state.items);
+  const dot = resolveSidebarFolderDot(
+    filterVisibleThreadListThreads(threads, { delegatedUnderParent })
+      .filter((thread) => tabOf(thread) === tab && thread.settledOverride !== "settled")
+      .map((thread) => {
+        const ref = scopeThreadRef(thread.environmentId, thread.id);
+        return {
+          ...thread,
+          onlyWhenNeeded,
+          sideChatNeedsUser: sideChatNeedsUser(notifications, ref, sideChatParent),
+          lastVisitedAt: resolveThreadLastVisitedAt(
+            thread.lastVisitedAt,
+            lastVisitedAtById[scopedThreadKey(ref)],
+          ),
+        };
+      }),
+  );
+  if (dot !== "attention" && dot !== "failed") return null;
+  return (
+    <span
+      className={cn(
+        "absolute top-1 right-1 size-2 rounded-full ring-2 ring-sidebar",
+        dot === "failed" ? "bg-error" : "bg-warning",
+      )}
+    >
+      <span className="sr-only">
+        {dot === "failed" ? gt`A thread failed` : gt`A thread needs you`}
+      </span>
+    </span>
+  );
+}
+
 /** The left strip. It stays put while the sidebar and the page beside it change. */
 export const AppRail = memo(function AppRail() {
   const navigate = useNavigate();
-  const navigateToMainApp = useNavigateToMainApp();
+  const router = useRouter();
+  const { scratchEnvironmentId, startScratchThread } = useScratchProject();
+  const threadTab = useActiveThreadTab();
   const gt = useGT();
   const { isMobile, setOpenMobile, setOpen } = useSidebar();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -132,12 +183,18 @@ export const AppRail = memo(function AppRail() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
-  const openTab = (tab: AppTab) => {
-    if (tab === "threads") {
-      if (activeTab !== "threads" || isSidebarUtilityPage(pathname)) void navigateToMainApp();
-      else if (!isMobile) setOpen(true);
+  const openThreads = (tab: ThreadTab) => {
+    const isShown = activeTab === "threads" && threadTab === tab && !isSidebarUtilityPage(pathname);
+    if (isShown) {
+      if (!isMobile) setOpen(true);
       return;
     }
+    if (openThreadTab(router, tab)) return;
+    const environmentId = tab === "chat" ? scratchEnvironmentId(null) : null;
+    if (environmentId !== null) void startScratchThread(environmentId);
+    else void navigate({ to: "/" });
+  };
+  const openTab = (tab: Exclude<AppTab, "threads">) => {
     if (isMobile) setOpenMobile(false);
     if (tab === activeTab) return;
     if (tab === "pull-requests") {
@@ -148,7 +205,20 @@ export const AppRail = memo(function AppRail() {
       void navigate({ to: tab === "usage" ? "/usage" : "/settings" });
     }
   };
-  const item = (tab: AppTab, icon: ReactNode, label: string) => (
+  const threadItem = (tab: ThreadTab, icon: ReactNode, label: string) => (
+    <AppRailItem
+      icon={
+        <>
+          {icon}
+          {threadTab === tab ? null : <ThreadTabDot tab={tab} />}
+        </>
+      }
+      label={label}
+      active={activeTab === "threads" && threadTab === tab}
+      onClick={() => openThreads(tab)}
+    />
+  );
+  const item = (tab: Exclude<AppTab, "threads">, icon: ReactNode, label: string) => (
     <AppRailItem
       icon={icon}
       label={label}
@@ -166,7 +236,12 @@ export const AppRail = memo(function AppRail() {
     >
       <span aria-hidden className="app-rail-pill" />
       <ul className="flex flex-col gap-1.5">
-        {item("threads", <MessagesSquareIcon />, gt`Threads`)}
+        {threadItem("code", <HammerIcon />, gt({ context: "tab with coding threads" })`Code`)}
+        {threadItem(
+          "chat",
+          <MessagesSquareIcon />,
+          gt({ context: "tab with threads that have no project" })`Chat`,
+        )}
         {pullRequestsSupported && !hiddenEntries.includes("pullRequests")
           ? item("pull-requests", <PullRequestGlyph.pullRequest />, gt`Pull requests`)
           : null}

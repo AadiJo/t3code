@@ -2,6 +2,14 @@
 
 Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so T3 Code blocks branch switches while one is running.
 
+## Switch between Code and Chat
+
+On web and desktop, **Code** lists threads that belong to a project and **Chat** lists threads
+without one, ordered by date. Each tab reopens the thread you last had open in it, and a dot means a
+thread in the other tab needs you. **New chat** starts right away without a project. Choosing **Turn
+into project** or **Move to project…** moves a chat to Code. A group that contains any project thread
+stays whole in Code.
+
 ## Review desktop notifications
 
 In the macOS and Windows desktop apps, turn on **Notification inbox** in **Settings → General →
@@ -37,7 +45,7 @@ The app remembers your choices on this device. New environments appear by defaul
 
 ### Start without a project
 
-Threads don't require a project. Pick **No project** (or press `mod+alt+n` on web/desktop) to start a scratch thread in `~/.t3/scratch/<date>-<slug>-<id>`.
+Threads don't require a project. Open **Chat** and choose **New chat**, pick **No project**, or press `mod+alt+n` (web/desktop) to start a scratch thread in `~/.t3/scratch/<date>-<slug>-<id>`.
 
 - Deleting a scratch thread leaves its folder on disk.
 - Git branch, worktree, and diff controls are hidden (and scratch threads are unavailable if your T3 data directory itself is inside a Git repo).

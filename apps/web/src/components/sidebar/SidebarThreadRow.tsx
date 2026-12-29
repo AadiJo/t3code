@@ -407,7 +407,12 @@ function SidebarThreadTooltip({
               {projectDisplayName}
             </div>
           </div>
-        ) : null}
+        ) : (
+          <div className="flex min-w-0 items-center gap-2">
+            <ClockIcon className="size-3 shrink-0" />
+            <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+          </div>
+        )}
         {environmentLabel ? (
           <div className="flex min-w-0 items-center gap-2">
             <EnvironmentMachineIcon
