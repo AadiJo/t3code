@@ -16,6 +16,21 @@ import { olderSettledThreads, threadFamilies } from "./threads";
 
 const NO_PAGES: ReadonlyMap<EnvironmentId, number> = new Map();
 
+type RetainedPages = {
+  readonly scopeKey: string;
+  readonly pages: ReadonlyMap<EnvironmentId, number>;
+  readonly release: () => void;
+};
+
+/** The pages Chat last showed, still mounted after it closes so it reopens with every row. */
+let retained: RetainedPages | null = null;
+const replaceRetainedPages = (next: RetainedPages | null) => {
+  retained?.release();
+  retained = next;
+};
+const readRetainedPages = (scopeKey: string) =>
+  retained?.scopeKey === scopeKey ? retained.pages : NO_PAGES;
+
 /**
  * The Settled shelf for one scope when shells leave older settled threads out: which rows it may
  * list, how many threads it holds in all, and the pages read below each environment's cut, whose
@@ -27,10 +42,16 @@ export function useOlderSettledShelf(input: {
   readonly expanded: boolean;
   /** Rows the shelf shows; pages are read until it lists that many. */
   readonly visibleCount: number;
+  /** Keeps the pages loaded after unmount, for a list that is switched away from and back. */
+  readonly retain: boolean;
 }) {
+  const { retain } = input;
   const scopes = sortOlderSettledScopes(input.scopes);
   const scopeKey = JSON.stringify(scopes);
-  const [requested, setRequested] = useState({ scopeKey, pages: NO_PAGES });
+  const [requested, setRequested] = useState(() => ({
+    scopeKey,
+    pages: retain ? readRetainedPages(scopeKey) : NO_PAGES,
+  }));
   const pages = requested.scopeKey === scopeKey && input.expanded ? requested.pages : NO_PAGES;
   const shelfScopes = scopes.map((scope) => ({
     scope,
@@ -52,10 +73,14 @@ export function useOlderSettledShelf(input: {
             ),
           ],
     );
-    return () => {
-      for (const release of releases) release();
+    const release = () => {
+      for (const releaseRows of releases) releaseRows();
     };
-  }, [shelfKey]);
+    if (!retain) return release;
+    // Released only now, so the rows this mount shares with it never leave the list.
+    replaceRetainedPages(null);
+    return () => replaceRetainedPages({ scopeKey, pages, release });
+  }, [shelfKey, scopeKey, pages, retain]);
 
   const olderOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.older ?? null;
   const pagesOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.pages;
