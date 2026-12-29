@@ -436,7 +436,7 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 
-const CHAT_HISTORY_PAGE_COUNT = 40;
+const CHAT_SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:chat-settled-expanded";
 const NO_ENTRIES: ReadonlyMap<string, never> = new Map<string, never>();
 /** Chats show only their title; the rest is in the hover card. */
 const CHAT_ROW_LAYOUT = resolveSidebarRowLayout({
@@ -591,7 +591,7 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
-  /** One history by date: settled chats list among the open ones, with no shelf of their own. */
+  /** Open chats list by date instead of in a custom order. */
   readonly chat: boolean;
   /** Projects whose older settled threads count toward this list. */
   readonly settledProjectKeys: ReadonlySet<string> | null;
@@ -621,13 +621,11 @@ function useSidebarThreads(input: {
   );
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
-  const [settledShelfOpen, setSettledShelfExpanded] = useLocalStorage(
-    SETTLED_SHELF_EXPANDED_KEY,
+  const [settledShelfExpanded, setSettledShelfExpanded] = useLocalStorage(
+    chat ? CHAT_SETTLED_SHELF_EXPANDED_KEY : SETTLED_SHELF_EXPANDED_KEY,
     false,
     Schema.Boolean,
   );
-  const settledShelfExpanded = chat || settledShelfOpen;
-  const settledInitialCount = chat ? CHAT_HISTORY_PAGE_COUNT : THREAD_LIST_SETTLED_INITIAL_COUNT;
   const [snoozedShelfExpanded, setSnoozedShelfExpanded] = useLocalStorage(
     SNOOZED_SHELF_EXPANDED_KEY,
     false,
@@ -644,13 +642,15 @@ function useSidebarThreads(input: {
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [settledTail, setSettledTail] = useState({
     scopeKey: projectScopeKey,
-    count: settledInitialCount,
+    count: THREAD_LIST_SETTLED_INITIAL_COUNT,
   });
   if (settledTail.scopeKey !== projectScopeKey) {
-    setSettledTail({ scopeKey: projectScopeKey, count: settledInitialCount });
+    setSettledTail({ scopeKey: projectScopeKey, count: THREAD_LIST_SETTLED_INITIAL_COUNT });
   }
   const settledVisibleCount =
-    settledTail.scopeKey === projectScopeKey ? settledTail.count : settledInitialCount;
+    settledTail.scopeKey === projectScopeKey
+      ? settledTail.count
+      : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
   const partition = partitionSidebarThreads({
     threads,
@@ -692,12 +692,14 @@ function useSidebarThreads(input: {
     olderSettledShelf,
     shelves.listedSettledThreads,
   );
-  const { settledCount, hiddenSettledCount, visibleSnoozedThreads, visibleWorkingThreads } =
-    shelves;
-  const renderedSettledThreads = chat ? EMPTY_THREADS : shelves.renderedSettledThreads;
-  const activeThreads = chat
-    ? sortByActivity([...partition.activeThreads, ...shelves.renderedSettledThreads])
-    : partition.activeThreads;
+  const {
+    settledCount,
+    hiddenSettledCount,
+    renderedSettledThreads,
+    visibleSnoozedThreads,
+    visibleWorkingThreads,
+  } = shelves;
+  const activeThreads = chat ? sortByActivity(partition.activeThreads) : partition.activeThreads;
   const projectFolders =
     folderGroups === null
       ? null
@@ -767,7 +769,7 @@ function useSidebarThreads(input: {
     showMoreSettled: () =>
       setSettledTail((current) => ({
         scopeKey: current.scopeKey,
-        count: current.count + (chat ? CHAT_HISTORY_PAGE_COUNT : THREAD_LIST_SETTLED_PAGE_COUNT),
+        count: current.count + THREAD_LIST_SETTLED_PAGE_COUNT,
       })),
     settledShelfExpanded,
     toggleSettledShelf: () => setSettledShelfExpanded((value) => !value),
@@ -1063,7 +1065,7 @@ function readRouteThreadKey(router: AnyRouter): string | null {
 }
 
 export default function Sidebar({
-  tab = "code",
+  tab = "build",
   routeReveal,
 }: {
   tab?: ThreadTab;
@@ -2655,7 +2657,6 @@ export default function Sidebar({
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
     }
-    if (chat) return items;
     items.push({ kind: "marker", marker: "settled-header" });
     const settledRows = rowsOf(renderedSettledThreads, "settled");
     items.push({ kind: "marker", marker: "settled-placeholder" });
@@ -2706,9 +2707,7 @@ export default function Sidebar({
       .join("\n") ?? "",
     draftIds.join("\n"),
   ].join("\0");
-  // Chat fills in older chats as they load, which would read as the list expanding.
-  const listMotionAnimate =
-    !chat && dragState === null && sidebarListItems.length + draftIds.length > 0;
+  const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
@@ -4244,7 +4243,7 @@ export default function Sidebar({
                           variantAction={
                             section === "snoozed"
                               ? "unsnooze"
-                              : section === "settled" || (chat && settledThreadKeys.has(threadKey))
+                              : section === "settled"
                                 ? "unsettle"
                                 : "settle"
                           }
@@ -4500,7 +4499,11 @@ export default function Sidebar({
                         }
                         continue;
                       }
-                      if (chat && item.marker !== "snoozed-header") {
+                      if (
+                        chat &&
+                        item.marker !== "snoozed-header" &&
+                        item.marker !== "settled-header"
+                      ) {
                         if (item.marker === "pinned-header" && pinnedThreads.length > 0) {
                           items.push(
                             <ChatHistoryHeading key="chat-pinned">

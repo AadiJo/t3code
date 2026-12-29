@@ -1361,17 +1361,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
   };
 
-  // Chat keeps settled threads among its cards, which then offer un-settling.
-  const isSettled = variantAction === "unsettle";
   // A thread dragged on its own can land in another group, so it drops its tint.
   const groupTint =
     variant === "outline" && props.dragInGroup == null ? props.groupTint : undefined;
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-    isSettled &&
+    variantAction === "unsettle" &&
       !props.isActive &&
-      // A mouse click leaves the settle control focused, so only keyboard focus keeps the row bright.
-      "[&:not(:hover):not(:focus-visible):not(:has(:focus-visible))_*:not(.live-activity-focus_*)]:text-secondary-label",
+      "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
     props.isActive
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
       : isSelected || props.sweepAction !== null
@@ -2390,19 +2387,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         render={
                           <button
                             type="button"
-                            aria-label={isSettled ? gt`Un-settle thread` : gt`Settle thread`}
-                            onClick={isSettled ? handleUnsettleClick : handleSettleClick}
+                            aria-label={gt`Settle thread`}
+                            onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
                             className="-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
                           />
                         }
-                        label={isSettled ? <T>Un-settle thread</T> : <T>Settle thread</T>}
+                        label={
+                          <>
+                            <T>Settle thread</T>
+                          </>
+                        }
                       >
-                        {isSettled ? (
-                          <Undo2Icon className="size-3" />
-                        ) : (
-                          <CheckIcon className={oneLine ? "size-3" : "size-3.5"} />
-                        )}
+                        <CheckIcon className={oneLine ? "size-3" : "size-3.5"} />
                         {oneLine ? null : <T>Settle</T>}
                       </SharedTooltipTrigger>
                     ) : null}
