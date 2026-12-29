@@ -1,7 +1,7 @@
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 
-/** Chat lists the threads that run without a project; Code lists every other thread. */
-export type ThreadTab = "code" | "chat";
+/** Chat lists the threads that run without a project; Build lists every other thread. */
+export type ThreadTab = "build" | "chat";
 
 type TabThread = Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "group">;
 
@@ -14,27 +14,27 @@ export interface ThreadTabs {
   readonly tabOf: (thread: TabThread) => ThreadTab;
 }
 
-/** A group with any project thread stays whole in Code. */
+/** A group with any project thread stays whole in Build. */
 export function resolveThreadTabs(input: {
   readonly projects: Iterable<Pick<EnvironmentProject, "environmentId" | "id" | "isScratch">>;
   readonly threads: Iterable<TabThread>;
 }): ThreadTabs {
   const chat = new Set<string>();
-  const code = new Set<string>();
+  const build = new Set<string>();
   for (const project of input.projects) {
     const key = projectKeyOf({ environmentId: project.environmentId, projectId: project.id });
-    (project.isScratch ? chat : code).add(key);
+    (project.isScratch ? chat : build).add(key);
   }
-  const codeGroupIds = new Set<string>();
+  const buildGroupIds = new Set<string>();
   for (const thread of input.threads) {
-    if (thread.group && !chat.has(projectKeyOf(thread))) codeGroupIds.add(thread.group.id);
+    if (thread.group && !chat.has(projectKeyOf(thread))) buildGroupIds.add(thread.group.id);
   }
   return {
-    projectKeys: { chat, code },
+    projectKeys: { chat, build },
     tabOf: (thread) =>
-      chat.has(projectKeyOf(thread)) && !(thread.group && codeGroupIds.has(thread.group.id))
+      chat.has(projectKeyOf(thread)) && !(thread.group && buildGroupIds.has(thread.group.id))
         ? "chat"
-        : "code",
+        : "build",
   };
 }
 

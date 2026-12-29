@@ -2,13 +2,13 @@
 
 Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so T3 Code blocks branch switches while one is running.
 
-## Switch between Code and Chat
+## Switch between Build and Chat
 
-On web and desktop, **Code** lists threads that belong to a project and **Chat** lists threads
-without one, ordered by date. Settled chats stay in place, dimmed. Each tab reopens the thread you last had open in it, and a dot means a
+On web and desktop, **Build** lists threads that belong to a project and **Chat** lists threads
+without one, ordered by date. Each tab reopens the thread you last had open in it, and a dot means a
 thread in the other tab needs you. **New chat** starts right away without a project. Choosing **Turn
-into project** or **Move to project…** moves a chat to Code. A group that contains any project thread
-stays whole in Code.
+into project** or **Move to project…** moves a chat to Build. A group that contains any project thread
+stays whole in Build.
 
 ## Review desktop notifications
 

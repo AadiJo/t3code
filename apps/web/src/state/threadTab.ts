@@ -33,7 +33,7 @@ export type { ThreadTab };
 const useThreadTabStore = create<{
   readonly last: ThreadTab;
   readonly open: Partial<Record<ThreadTab, ThreadRouteTarget>>;
-}>(() => ({ last: "code", open: {} }));
+}>(() => ({ last: "build", open: {} }));
 
 const readThreadTabs = () =>
   resolveThreadTabs({ projects: readProjects(), threads: readVisibleThreadShells() });
@@ -81,8 +81,8 @@ export function rememberThreadTab(router: AnyRouter): void {
 }
 
 /**
- * Opens a tab on the thread it last had open, or its newest one. False when the tab has no thread
- * to open; it still becomes the tab shown.
+ * Opens a tab on the thread it last had open, or its newest open one. False when the tab has no such
+ * thread; it still becomes the tab shown.
  */
 export function openThreadTab(router: AnyRouter, tab: ThreadTab): boolean {
   rememberThreadTab(router);
@@ -100,7 +100,11 @@ export function openThreadTab(router: AnyRouter, tab: ThreadTab): boolean {
   let newest: { readonly ref: ScopedThreadRef; readonly at: string } | null = null;
   for (const thread of listed) {
     const at = resolveThreadActivityTimestamp(thread) ?? "";
-    if (tabs.tabOf(thread) === tab && (newest === null || at > newest.at)) {
+    if (
+      tabs.tabOf(thread) === tab &&
+      thread.settledOverride !== "settled" &&
+      (newest === null || at > newest.at)
+    ) {
       newest = { ref: scopeThreadRef(thread.environmentId, thread.id), at };
     }
   }

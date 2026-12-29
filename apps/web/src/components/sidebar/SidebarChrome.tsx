@@ -236,7 +236,7 @@ export const AppRail = memo(function AppRail() {
     >
       <span aria-hidden className="app-rail-pill" />
       <ul className="flex flex-col gap-1.5">
-        {threadItem("code", <HammerIcon />, gt({ context: "tab with coding threads" })`Code`)}
+        {threadItem("build", <HammerIcon />, gt({ context: "tab with coding threads" })`Build`)}
         {threadItem(
           "chat",
           <MessagesSquareIcon />,
@@ -252,14 +252,14 @@ export const AppRail = memo(function AppRail() {
               gt({ context: "sidebar link to the list of issues" })`Issues`,
             )
           : null}
-        {!hiddenEntries.includes("usage")
-          ? item("usage", <ChartNoAxesColumnIcon />, gt`Usage`)
-          : null}
       </ul>
       <ul className="flex flex-col items-center gap-1.5">
         <SidebarNotifications />
         <SidebarHostPressureWarning />
         <SidebarUpdatePill />
+        {!hiddenEntries.includes("usage")
+          ? item("usage", <ChartNoAxesColumnIcon />, gt`Usage`)
+          : null}
         {item(
           "settings",
           <>
