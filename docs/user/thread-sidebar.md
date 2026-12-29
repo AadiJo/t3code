@@ -5,7 +5,7 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 ## Switch between Code and Chat
 
 On web and desktop, **Code** lists threads that belong to a project and **Chat** lists threads
-without one, ordered by date. Each tab reopens the thread you last had open in it, and a dot means a
+without one, ordered by date. Settled chats stay in place, dimmed. Each tab reopens the thread you last had open in it, and a dot means a
 thread in the other tab needs you. **New chat** starts right away without a project. Choosing **Turn
 into project** or **Move to project…** moves a chat to Code. A group that contains any project thread
 stays whole in Code.
