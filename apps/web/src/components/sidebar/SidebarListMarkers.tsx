@@ -102,7 +102,7 @@ export function SidebarDragBoundary(props: {
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;
-  /** A muted trailing count. */
+  /** A muted trailing count, except on Settled, which only grows. */
   count: number;
   className?: string;
   toggle: { expanded: boolean; onToggle: () => void };
@@ -125,7 +125,11 @@ export function SidebarSectionHeader(props: {
         expanded={props.count > 0 ? props.toggle.expanded : undefined}
         tone="muted"
         data-testid={props.count > 0 ? `sidebar-${shelf}-shelf-toggle` : undefined}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+        accessory={
+          shelf === "settled" ? null : (
+            <span className="font-normal tabular-nums">{props.count}</span>
+          )
+        }
       >
         {props.label}
       </CollapsibleSectionHeader>

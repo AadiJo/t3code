@@ -2987,7 +2987,6 @@ export default function ChatView(props: ChatViewProps) {
     threadDriver: lockedProvider,
     activeLatestRun,
     limitRecoveryHoldsSnooze,
-    isChat: activeProjectIsScratch,
     activeProjectCwd,
     serverConfig,
     runtimeMode,

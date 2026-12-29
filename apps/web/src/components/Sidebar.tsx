@@ -437,7 +437,6 @@ const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 
 const CHAT_HISTORY_PAGE_COUNT = 40;
-const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_ENTRIES: ReadonlyMap<string, never> = new Map<string, never>();
 /** Chats show only their title; the rest is in the hover card. */
 const CHAT_ROW_LAYOUT = resolveSidebarRowLayout({
@@ -3565,7 +3564,7 @@ export default function Sidebar({
                   ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
                   : {}),
                 supports: {
-                  settlement: configLoaded && !chat,
+                  settlement: configLoaded,
                   snooze: configLoaded,
                   pinning: configLoaded,
                   titleRegeneration: configLoaded,
@@ -4054,7 +4053,7 @@ export default function Sidebar({
                   highlight={searchHighlight}
                   lostHighlightKey={lostSearchHighlightKey}
                   routeThreadKey={routeRowThreadKey}
-                  settledThreadKeys={chat ? NO_KEYS : settledThreadKeys}
+                  settledThreadKeys={settledThreadKeys}
                   projectByKey={chat ? NO_ENTRIES : projectByKey}
                   projectIconFallbacksByKey={projectIconFallbacksByKey}
                   projectDisplayNameByKey={chat ? NO_ENTRIES : projectDisplayNameByKey}
@@ -4245,11 +4244,11 @@ export default function Sidebar({
                           variantAction={
                             section === "snoozed"
                               ? "unsnooze"
-                              : section === "settled"
+                              : section === "settled" || (chat && settledThreadKeys.has(threadKey))
                                 ? "unsettle"
                                 : "settle"
                           }
-                          settlementSupported={!chat && serverConfigs.has(thread.environmentId)}
+                          settlementSupported={serverConfigs.has(thread.environmentId)}
                           snoozeSupported={
                             (!chat || section === "snoozed") &&
                             serverConfigs.has(thread.environmentId)
