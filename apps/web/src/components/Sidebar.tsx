@@ -674,6 +674,7 @@ function useSidebarThreads(input: {
     }),
     expanded: settledShelfExpanded,
     visibleCount: settledVisibleCount,
+    retain: chat,
   });
   const shelves = deriveThreadListShelves({
     workingThreads,
@@ -2706,7 +2707,9 @@ export default function Sidebar({
       .join("\n") ?? "",
     draftIds.join("\n"),
   ].join("\0");
-  const listMotionAnimate = dragState === null && sidebarListItems.length + draftIds.length > 0;
+  // Chat fills in older chats as they load, which would read as the list expanding.
+  const listMotionAnimate =
+    !chat && dragState === null && sidebarListItems.length + draftIds.length > 0;
   // Cache on both fields so layout-key changes trigger the effect even when animate is unchanged.
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
