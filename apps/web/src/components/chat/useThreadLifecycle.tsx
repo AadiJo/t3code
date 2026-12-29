@@ -131,6 +131,7 @@ interface ThreadLifecycleInput {
   readonly threadDriver: ProviderDriverKind | null;
   /** The usage-limit recovery banner shows this snooze and its Wake now. */
   readonly limitRecoveryHoldsSnooze: boolean;
+  readonly isChat: boolean;
   readonly activeLatestRun: EnvironmentThreadShell["latestRun"];
   readonly activeProjectCwd: string | null;
   readonly serverConfig: EnvironmentServerConfig | null;
@@ -186,6 +187,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     threadDriver,
     activeLatestRun,
     limitRecoveryHoldsSnooze,
+    isChat,
     activeProjectCwd,
     serverConfig,
     runtimeMode,
@@ -730,12 +732,15 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       />
     )
   ) : activeThreadSettled ? (
-    <SettledThreadStatusLine
-      settledAt={settledAt}
-      isUnsettling={isUnsettling}
-      actionDisabled={!canTriageThread || isUnsettling}
-      onAction={() => void handleUnsettleActiveThreadStable()}
-    />
+    // The Chat list has no settled section to leave.
+    isChat ? null : (
+      <SettledThreadStatusLine
+        settledAt={settledAt}
+        isUnsettling={isUnsettling}
+        actionDisabled={!canTriageThread || isUnsettling}
+        onAction={() => void handleUnsettleActiveThreadStable()}
+      />
+    )
   ) : activeThreadWokeVisible ? (
     <ThreadStatusLine
       icon={<AlarmClockIcon />}

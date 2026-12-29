@@ -191,7 +191,6 @@ export function DraftHeroHeadline({
       activeProjectRef={activeProjectRef}
       activeProjectKey={activeProjectKey}
       resolvedProjectTitle={resolvedProjectTitle}
-      isScratchDraft={isScratchDraft}
       showProjectEnvironments={showProjectEnvironments}
       primaryEnvironmentId={primaryEnvironmentId}
       environmentMachineById={environmentMachineById}
@@ -222,7 +221,7 @@ export function DraftHeroHeadline({
               onClick={() =>
                 void startScratch().then((started) => {
                   if (started) {
-                    document.querySelector<HTMLElement>("[data-draft-project-trigger]")?.focus();
+                    document.querySelector<HTMLElement>('[data-testid="composer-editor"]')?.focus();
                   }
                 })
               }
@@ -256,7 +255,7 @@ export function DraftHeroHeadline({
       ) : (
         <h1 className="w-full text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
           {isScratchDraft ? (
-            <T>What should we work on?</T>
+            <T>What's on your mind?</T>
           ) : canChooseProject ? (
             <T>
               <Var>{projectSelector}</Var> to start
@@ -266,9 +265,9 @@ export function DraftHeroHeadline({
           )}
         </h1>
       )}
-      {scratchWorkspaceRoot === null ? null : (
+      {scratchWorkspaceRoot === null || isScratchDraft ? null : (
         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
-          {isScratchDraft ? projectSelector : orStartWithoutProject}
+          {orStartWithoutProject}
         </p>
       )}
       {groupName === null || !sendsToGroup ? null : (
@@ -286,7 +285,6 @@ function DraftHeroProjectPicker({
   activeProjectRef,
   activeProjectKey,
   resolvedProjectTitle,
-  isScratchDraft,
   showProjectEnvironments,
   primaryEnvironmentId,
   environmentMachineById,
@@ -299,7 +297,6 @@ function DraftHeroProjectPicker({
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectKey: string;
   readonly resolvedProjectTitle: string | null;
-  readonly isScratchDraft: boolean;
   readonly showProjectEnvironments: boolean;
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
@@ -309,9 +306,7 @@ function DraftHeroProjectPicker({
   readonly onOpenAddProject: () => void;
 }) {
   const gt = useGT();
-  const triggerLabel = isScratchDraft
-    ? gt`No project`
-    : (resolvedProjectTitle ?? gt`Choose a project`);
+  const triggerLabel = resolvedProjectTitle ?? gt`Choose a project`;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [popupMounted, setPopupMounted] = useState(false);
   const hasPopupContent = pickerOpen || popupMounted;
@@ -433,7 +428,7 @@ function DraftHeroProjectPicker({
         >
           <DraftProjectName value={triggerLabel} singleLine />
         </TooltipTrigger>
-        {resolvedProjectTitle && !isScratchDraft ? (
+        {resolvedProjectTitle ? (
           <TooltipPopup side="top" dir={textDirection(resolvedProjectTitle)}>
             {resolvedProjectTitle}
           </TooltipPopup>

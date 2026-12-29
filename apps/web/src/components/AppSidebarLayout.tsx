@@ -67,6 +67,7 @@ import {
   useSidebarVisibility,
 } from "./ui/sidebar";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { useActiveThreadTab } from "../state/threadTab";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -456,6 +457,7 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
+  const threadTab = useActiveThreadTab();
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
@@ -551,7 +553,7 @@ export function AppSidebarLayout({
               <div className="flex min-h-0 flex-1">
                 <MobileAppRail />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <ThreadSidebar routeReveal={sidebarRouteReveal} />
+                  <ThreadSidebar key={threadTab} tab={threadTab} routeReveal={sidebarRouteReveal} />
                 </div>
               </div>
               <SidebarRail onDoubleClick={resetSidebarWidth} />

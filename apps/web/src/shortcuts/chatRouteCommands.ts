@@ -42,6 +42,7 @@ import { readPagePanelRef } from "../state/pagePanel";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { readEnvironmentScope } from "../state/session";
+import { readActiveThreadTab } from "../state/threadTab";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -224,6 +225,37 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
     });
   };
 
+  const startNewChat: CommandHandler = (event) => {
+    const { activeThread, activeDraftThread } = readThreadContext();
+    const viewed = activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
+    const environmentId = scratch.scratchEnvironmentId(viewed);
+    if (environmentId !== null) {
+      claim(event);
+      void scratch.startScratchThread(environmentId);
+      return;
+    }
+    // The machine it would have used is unavailable, so say which and offer another.
+    const intended = [appAtomRegistry.get(primaryEnvironmentIdAtom), viewed].find(
+      (candidate): candidate is EnvironmentId => candidate !== null && isUnavailable(candidate),
+    );
+    if (intended === undefined) return;
+    claim(event);
+    const offering = readEnvironments().filter(
+      (environment) => scratch.scratchWorkspaceRootFor(environment.environmentId) !== null,
+    );
+    const other =
+      offering.find((environment) => environment.environmentId === viewed) ?? offering[0];
+    reportUnavailableMachine(
+      intended,
+      other
+        ? {
+            label: m(msg`Start on ${{ name: other.entry.target.label }}`),
+            run: () => void scratch.startScratchThread(other.environmentId),
+          }
+        : null,
+    );
+  };
+
   const previewCommand =
     (action: PreviewAction): CommandHandler =>
     (event) => {
@@ -235,38 +267,11 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
 
   return registerCommands(
     {
-      "chat.newLocal": startNewLocal,
-      "chat.newWithoutProject": (event) => {
-        const { activeThread, activeDraftThread } = readThreadContext();
-        const viewed = activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
-        const environmentId = scratch.scratchEnvironmentId(viewed);
-        if (environmentId !== null) {
-          claim(event);
-          void scratch.startScratchThread(environmentId);
-          return;
-        }
-        // The machine it would have used is unavailable, so say which and offer another.
-        const intended = [appAtomRegistry.get(primaryEnvironmentIdAtom), viewed].find(
-          (candidate): candidate is EnvironmentId => candidate !== null && isUnavailable(candidate),
-        );
-        if (intended === undefined) return;
-        claim(event);
-        const offering = readEnvironments().filter(
-          (environment) => scratch.scratchWorkspaceRootFor(environment.environmentId) !== null,
-        );
-        const other =
-          offering.find((environment) => environment.environmentId === viewed) ?? offering[0];
-        reportUnavailableMachine(
-          intended,
-          other
-            ? {
-                label: m(msg`Start on ${{ name: other.entry.target.label }}`),
-                run: () => void scratch.startScratchThread(other.environmentId),
-              }
-            : null,
-        );
-      },
+      "chat.newLocal": (event) =>
+        readActiveThreadTab(router) === "chat" ? startNewChat(event) : startNewLocal(event),
+      "chat.newWithoutProject": startNewChat,
       "chat.new": (event) => {
+        if (readActiveThreadTab(router) === "chat") return startNewChat(event);
         const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } =
           useUiStateStore.getState();
         const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
@@ -278,7 +283,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           settings: selectProjectGroupingSettings(settings),
         });
         const { activeThread, activeDraftThread } = readThreadContext();
-        const visibleGroups = pickableProjectGroups(groups);
+        const visibleGroups = pickableProjectGroups(groups).filter((group) => !group.isScratch);
         const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
         const scopedProjectRef = resolveScopedNewThreadProjectRef({
           shiftKey: false,
