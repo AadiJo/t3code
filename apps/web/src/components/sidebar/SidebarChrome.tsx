@@ -7,8 +7,18 @@ import { memo } from "react";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  resolveThreadAttentionKind,
+  type ThreadAttentionKind,
+} from "@t3tools/client-runtime/state/thread-status";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { sideChatNeedsUser, useDesktopNotifications } from "../../desktopNotifications";
+import {
+  hasUnreadCompletion,
+  sideChatNeedsUser,
+  useDesktopNotifications,
+} from "../../desktopNotifications";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useClientSettings, useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entities";
@@ -19,7 +29,7 @@ import {
   useThreadTabs,
 } from "../../state/threadTab";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { sideChatParent } from "./SidebarThreadRow";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
@@ -102,11 +112,14 @@ function AppRailItem({
   label,
   active,
   onClick,
+  badges,
 }: {
   icon: ReactNode;
   label: string;
   active: boolean;
   onClick: () => void;
+  /** Drawn over the button, which clips its own content. */
+  badges?: ReactNode;
 }) {
   return (
     <SidebarMenuItem>
@@ -125,47 +138,97 @@ function AppRailItem({
         label={label}
         side="right"
       />
+      {badges}
     </SidebarMenuItem>
   );
 }
 
-/** A thread the other tab hides needs an answer, or failed. */
-function ThreadTabDot({ tab }: { tab: ThreadTab }) {
-  const gt = useGT();
+type ThreadAttentionCounts = Readonly<Record<ThreadAttentionKind, number>>;
+
+/** Every kind keeps its own corner, so a count never moves when another appears. */
+const ATTENTION_BADGES: Readonly<Record<ThreadAttentionKind, string>> = {
+  approval: "-top-0.5 -left-1 bg-warning",
+  input: "-top-0.5 -right-1 bg-indigo-400 dark:bg-indigo-300",
+  failed: "-bottom-0.5 -left-1 bg-error",
+  finished: "-right-1 -bottom-0.5 bg-success",
+};
+const ATTENTION_KINDS = ["approval", "input", "failed", "finished"] as const;
+
+/** The threads of a tab that need the user or ended unseen, as their rows show them. */
+function useThreadAttentionCounts(tab: ThreadTab): ThreadAttentionCounts {
   const threads = useQuietThreadShells();
   const { tabOf } = useThreadTabs();
   const delegatedUnderParent = useDelegatedUnderParent();
   const lastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
   const notifications = useDesktopNotifications((state) => state.items);
-  const dot = resolveSidebarFolderDot(
-    filterVisibleThreadListThreads(threads, { delegatedUnderParent })
-      .filter((thread) => tabOf(thread) === tab && thread.settledOverride !== "settled")
-      .map((thread) => {
-        const ref = scopeThreadRef(thread.environmentId, thread.id);
-        return {
-          ...thread,
-          onlyWhenNeeded,
-          sideChatNeedsUser: sideChatNeedsUser(notifications, ref, sideChatParent),
-          lastVisitedAt: resolveThreadLastVisitedAt(
-            thread.lastVisitedAt,
-            lastVisitedAtById[scopedThreadKey(ref)],
-          ),
-        };
-      }),
-  );
-  if (dot !== "attention" && dot !== "failed") return null;
+  const now = `${useNowMinute()}:00.000Z`;
+  const counts = { approval: 0, input: 0, failed: 0, finished: 0 };
+  for (const thread of filterVisibleThreadListThreads(threads, { delegatedUnderParent })) {
+    if (
+      tabOf(thread) !== tab ||
+      thread.settledOverride === "settled" ||
+      effectiveSnoozed(thread, { now })
+    )
+      continue;
+    const ref = scopeThreadRef(thread.environmentId, thread.id);
+    const kind = resolveThreadAttentionKind({
+      ...thread,
+      onlyWhenNeeded,
+      hasUnreadCompletionNotification: hasUnreadCompletion(notifications, ref, sideChatParent),
+      sideChatNeedsUser: sideChatNeedsUser(notifications, ref, sideChatParent),
+      lastVisitedAt: resolveThreadLastVisitedAt(
+        thread.lastVisitedAt,
+        lastVisitedAtById[scopedThreadKey(ref)],
+      ),
+    });
+    if (kind !== null) counts[kind] += 1;
+  }
+  return counts;
+}
+
+function ThreadTabItem({
+  tab,
+  icon,
+  label,
+  active,
+  onClick,
+}: {
+  tab: ThreadTab;
+  icon: ReactNode;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const gt = useGT();
+  const counts = useThreadAttentionCounts(tab);
+  const countLabels: Record<ThreadAttentionKind, string> = {
+    approval: gt`Approvals: ${{ count: counts.approval }}`,
+    input: gt`Questions: ${{ count: counts.input }}`,
+    failed: gt`Failed: ${{ count: counts.failed }}`,
+    finished: gt`Finished: ${{ count: counts.finished }}`,
+  };
+  const shown = ATTENTION_KINDS.filter((kind) => counts[kind] > 0);
   return (
-    <span
-      className={cn(
-        "absolute top-1 right-1 size-2 rounded-full ring-2 ring-sidebar",
-        dot === "failed" ? "bg-error" : "bg-warning",
-      )}
-    >
-      <span className="sr-only">
-        {dot === "failed" ? gt`A thread failed` : gt`A thread needs you`}
-      </span>
-    </span>
+    <AppRailItem
+      icon={icon}
+      label={[label, ...shown.map((kind) => countLabels[kind])].join(" · ")}
+      active={active}
+      onClick={onClick}
+      badges={shown.map((kind) => (
+        <span
+          key={kind}
+          aria-hidden
+          data-attention={kind}
+          className={cn(
+            "pointer-events-none absolute z-10 flex h-3 min-w-3 items-center justify-center rounded-full px-0.5 text-3xs/none font-bold text-black tabular-nums ring-2 ring-sidebar",
+            ATTENTION_BADGES[kind],
+          )}
+        >
+          {counts[kind] > 99 ? "99+" : counts[kind]}
+        </span>
+      ))}
+    />
   );
 }
 
@@ -206,13 +269,9 @@ export const AppRail = memo(function AppRail() {
     }
   };
   const threadItem = (tab: ThreadTab, icon: ReactNode, label: string) => (
-    <AppRailItem
-      icon={
-        <>
-          {icon}
-          {threadTab === tab ? null : <ThreadTabDot tab={tab} />}
-        </>
-      }
+    <ThreadTabItem
+      tab={tab}
+      icon={icon}
       label={label}
       active={activeTab === "threads" && threadTab === tab}
       onClick={() => openThreads(tab)}

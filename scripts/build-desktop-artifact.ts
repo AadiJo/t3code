@@ -3107,7 +3107,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       icon: "app-icon.icon",
       category: "public.app-category.developer-tools",
       extendInfo: {
-        CFBundleIconName: "app-icon",
+        // electron-builder names the compiled .icon "Icon", whatever its file is called.
+        CFBundleIconName: "Icon",
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
         NSLocalNetworkUsageDescription:

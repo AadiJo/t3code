@@ -154,6 +154,31 @@ export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): Th
   return seenFailure ? "ready" : status;
 }
 
+/** What a tab counts a thread as: what it waits on the user for, or that it ended unseen. */
+export type ThreadAttentionKind = "approval" | "input" | "failed" | "finished";
+
+export function resolveThreadAttentionKind(
+  thread: ThreadListRowStatusInput,
+): ThreadAttentionKind | null {
+  const status = resolveThreadListRowStatus(thread);
+  switch (status) {
+    case "approval":
+      return "approval";
+    case "input":
+    case "request":
+      return "input";
+    case "action":
+      return unseenResultAttention(thread) ? "finished" : "input";
+    case "failed":
+    case "limited":
+      return "failed";
+    case "ready":
+      return hasUnseenCompletion(thread) ? "finished" : null;
+    default:
+      return null;
+  }
+}
+
 /** Whether a row steps back visually: it is busy, or it is read and has nothing new. */
 export function shouldRecedeThreadListRow(input: {
   readonly status: ThreadListStatus;

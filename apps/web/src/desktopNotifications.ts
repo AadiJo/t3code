@@ -86,21 +86,27 @@ export function desktopTurnState(
  * An unread completion for the thread, or for one of its side chats, which badge the dock without
  * a row of their own. `parentOf` names a side chat's parent thread.
  */
+export function hasUnreadCompletion(
+  items: readonly DesktopNotification[],
+  thread: ScopedThreadRef,
+  parentOf: (thread: ScopedThreadRef) => string | null,
+): boolean {
+  return items.some(
+    (item) =>
+      item.kind === "completed" &&
+      isUnreadNotification(item) &&
+      item.environmentId === thread.environmentId &&
+      (item.threadId === thread.threadId ||
+        parentOf({ environmentId: item.environmentId, threadId: item.threadId }) ===
+          thread.threadId),
+  );
+}
+
 export function useUnreadDesktopCompletion(
   thread: ScopedThreadRef,
   parentOf: (thread: ScopedThreadRef) => string | null,
 ): boolean {
-  return useDesktopNotifications((state) =>
-    state.items.some(
-      (item) =>
-        item.kind === "completed" &&
-        isUnreadNotification(item) &&
-        item.environmentId === thread.environmentId &&
-        (item.threadId === thread.threadId ||
-          parentOf({ environmentId: item.environmentId, threadId: item.threadId }) ===
-            thread.threadId),
-    ),
-  );
+  return useDesktopNotifications((state) => hasUnreadCompletion(state.items, thread, parentOf));
 }
 
 /**

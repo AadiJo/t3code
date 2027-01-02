@@ -3,8 +3,9 @@
 ## Switch between Build and Chat
 
 On web and desktop, **Build** lists threads that belong to a project and **Chat** lists threads
-without one, ordered by date. Each tab reopens the thread you last had open in it, and a dot means a
-thread in the other tab needs you. **New chat** starts right away without a project. Choosing **Turn
+without one, ordered by date. Each tab reopens the thread you last had open in it, and its
+corners count the threads with an approval (top left), a question (top right), a failure (bottom left)
+or an unread finish (bottom right). **New chat** starts right away without a project. Choosing **Turn
 into project** or **Move to project…** moves a chat to Build. To keep a chat in Build without giving it
 a project, right-click it and choose **Move to Build**; **Move to Chat** puts it back. A group that
 contains any Build thread stays whole in Build.
