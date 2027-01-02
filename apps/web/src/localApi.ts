@@ -68,9 +68,10 @@ export function createLocalApi(): LocalApi {
         position?: { x: number; y: number },
         source?: ContextMenuSource,
         options?: { minWidth: number },
-      ): Promise<T | null> =>
-        showContextMenuFallback(items, position, source, await getMessages(), options?.minWidth),
-      // Dismiss explicitly when the state behind an open menu goes away.
+      ): Promise<T | null> => {
+        const m = await getMessages();
+        return showContextMenuFallback(items, position, source, m, options?.minWidth);
+      },
       close: async () => {
         dismissContextMenu();
       },

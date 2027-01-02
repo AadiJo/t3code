@@ -1,5 +1,5 @@
 import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
-import { hasUnseenRunFailure } from "./threadSettled.ts";
+import { hasUnseenPermissionDenial, hasUnseenRunFailure } from "./threadSettled.ts";
 
 export type ThreadListStatus =
   | "connecting"
@@ -41,25 +41,27 @@ export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRu
   readonly source?:
     | Pick<
         EnvironmentThreadShell["source"],
-        "latestRunQuiet" | "resultAttention" | "completionNotification"
+        "latestRunQuiet" | "lastResultAt" | "resultAttention" | "completionNotification"
       >
     | undefined;
   readonly settledOverride?: EnvironmentThreadShell["settledOverride"] | undefined;
 };
 
-export type ThreadListRowStatusInput = ThreadListStatusInput & ThreadUnseenCompletionInput;
+export type ThreadListRowStatusInput = ThreadListStatusInput &
+  ThreadUnseenCompletionInput &
+  Parameters<typeof hasUnseenPermissionDenial>[0];
 
 export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolean {
   if (thread.hasUnreadCompletionNotification) return true;
-  const completedAt = thread.latestRun?.completedAt;
-  if (!completedAt) return false;
+  // A scheduled check that said nothing has no result to mark Done, but the one before it may.
+  const completedAtMs =
+    thread.source?.latestRunQuiet === true
+      ? (thread.source.lastResultAt?.epochMilliseconds ?? NaN)
+      : Date.parse(thread.latestRun?.completedAt ?? "");
+  if (Number.isNaN(completedAtMs)) return false;
   if (thread.latestRun?.status === "interrupted" || thread.latestRun?.status === "cancelled") {
     return false;
   }
-  // A scheduled check that said nothing has no result to mark Done.
-  if (thread.source?.latestRunQuiet === true) return false;
-  const completedAtMs = Date.parse(completedAt);
-  if (Number.isNaN(completedAtMs)) return false;
   if (!thread.lastVisitedAt) return false;
   const lastVisitedAtMs = Date.parse(thread.lastVisitedAt);
   // Mark unread deliberately rewinds the visit to one millisecond before the run ended.
@@ -143,6 +145,8 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
 export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): ThreadListStatus {
   if (thread.sideChatNeedsUser || unseenResultAttention(thread)) return "action";
   const status = resolveThreadListStatus(thread);
+  // To everything but the row, a run that ended on blocked tool calls is a finished one.
+  if (status === "ready" && hasUnseenPermissionDenial(thread)) return "action";
   // A runtime failure without a failed run has nothing to date it, so it stays.
   const seenFailure =
     status === "failed" && thread.latestRun?.status === "failed" && !hasUnseenRunFailure(thread);

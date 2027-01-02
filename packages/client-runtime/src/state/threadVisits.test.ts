@@ -51,11 +51,7 @@ function at(seconds: number) {
   return `2026-01-01T00:00:${String(seconds).padStart(2, "0")}.000Z`;
 }
 
-function setup(
-  threadName: string,
-  initial: Omit<Shell, "environmentId" | "id"> | null,
-  viewingAtom?: Atom.Atom<boolean>,
-) {
+function setup(threadName: string, initial: Omit<Shell, "environmentId" | "id"> | null) {
   vi.useFakeTimers({ now: Date.UTC(2026, 0, 1) });
   const threadId = ThreadId.make(threadName);
   const ref = { environmentId, threadId };
@@ -70,6 +66,7 @@ function setup(
   const attempts: Array<VisitThreadInput> = [];
   const sessionGenerationAtom = Atom.make(1);
   const threadOpens = makeThreadOpenLedger();
+  const viewingAtom = Atom.make(true).pipe(Atom.keepAlive);
   const tracker = createThreadVisitTracker({
     threadOpens,
     threadShellAtom: () => shellAtom,
@@ -88,12 +85,11 @@ function setup(
         }),
     },
     markLocalVisit: (_ref, visitedAt) => localVisits.push(visitedAt),
-    ...(viewingAtom === undefined ? {} : { viewingAtom }),
+    viewingAtom,
   });
   const registry = AtomRegistry.make();
   return {
     ref,
-    registry,
     threadOpens,
     visits,
     localVisits,
@@ -105,6 +101,7 @@ function setup(
     },
     reconnect: () => registry.set(sessionGenerationAtom, registry.get(sessionGenerationAtom) + 1),
     mount: () => registry.mount(tracker(ref)),
+    setViewing: (value: boolean) => registry.set(viewingAtom, value),
     setOnline: (value: boolean) => {
       online = value;
     },
@@ -139,6 +136,27 @@ it("records the open once, then throttles streaming visits", () => {
 
   vi.advanceTimersByTime(VISIT_DISPATCH_THROTTLE_MS - 1_000);
   expect(t.visits.slice(1)).toEqual([{ threadId: t.ref.threadId, visitedAt: at(12) }]);
+});
+
+it("leaves the open to the window that shows the thread", () => {
+  using t = setup("thread-hidden-window", {
+    updatedAt: at(10),
+    lastVisitedAt: at(0),
+    latestRun: null,
+  });
+  const claimInOtherWindow = () =>
+    t.threadOpens.claim(t.ref.environmentId, t.ref.threadId, Date.UTC(2026, 0, 1));
+  t.setViewing(false);
+  const unmount = t.mount();
+  expect(claimInOtherWindow()).toBe(true);
+  unmount();
+  expect(claimInOtherWindow()).toBe(false);
+
+  t.threadOpens.release(t.ref.environmentId, t.ref.threadId);
+  t.mount();
+  expect(t.visits).toEqual([]);
+  t.setViewing(true);
+  expect(t.visits).toEqual([{ threadId: t.ref.threadId, visitedAt: at(10), opened: true }]);
 });
 
 it("sends an unseen completion without waiting for the throttle", () => {
@@ -194,23 +212,6 @@ it("keeps a mark-unread when the thread was already read before this open", () =
   t.update({ lastVisitedAt: at(5) });
   vi.advanceTimersByTime(VISIT_DISPATCH_THROTTLE_MS);
   expect(t.visits).toEqual([]);
-});
-
-it("holds the watermark while the thread is not in view", () => {
-  const viewing = Atom.make(true);
-  using t = setup(
-    "thread-background",
-    { updatedAt: at(10), lastVisitedAt: at(0), latestRun: null },
-    viewing,
-  );
-  t.mount();
-  t.registry.set(viewing, false);
-  t.update({ updatedAt: at(20), latestRun: { completedAt: at(20) } });
-  vi.advanceTimersByTime(VISIT_DISPATCH_THROTTLE_MS);
-  expect(t.visits).toHaveLength(1);
-
-  t.registry.set(viewing, true);
-  expect(t.visits.slice(1)).toEqual([{ threadId: t.ref.threadId, visitedAt: at(20) }]);
 });
 
 it("retries a failed visit when the same shell returns after reconnect", async () => {

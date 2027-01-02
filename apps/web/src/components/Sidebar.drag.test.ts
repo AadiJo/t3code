@@ -164,6 +164,8 @@ describe("sidebar collision detection", () => {
     expect(checked).not.toContain("g1");
   });
 
+  // The shelves sit at the end of the list, where the lifted card stops with its middle nearer to
+  // Snoozed than to Settled. Snoozed takes no drops, so the card could not be settled.
   it.each([
     { sourceSection: "active", pins: 0 },
     { sourceSection: "active", pins: 1 },
