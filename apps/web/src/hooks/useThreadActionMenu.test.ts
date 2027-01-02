@@ -152,6 +152,8 @@ vi.mock("./useMoveToCaptain", () => ({
   readCaptainsFor: () => [],
   useMoveToCaptain: () => vi.fn(),
 }));
+vi.mock("../state/threadTab", () => ({ readThreadTabMove: () => null }));
+vi.mock("./useSetThreadTag", () => ({ useThreadTagAction: () => vi.fn() }));
 vi.mock("./useThreadActions", () => ({
   canTurnThreadIntoProject: () => false,
   useThreadActions: () =>

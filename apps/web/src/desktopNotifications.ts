@@ -5,7 +5,7 @@ import type {
 } from "@t3tools/contracts/desktopNotifications";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
-import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
+import { isUnreadNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { create } from "zustand";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
@@ -89,14 +89,12 @@ export function desktopTurnState(
 export function useUnreadDesktopCompletion(
   thread: ScopedThreadRef,
   parentOf: (thread: ScopedThreadRef) => string | null,
-  onlyWhenNeeded: boolean,
 ): boolean {
   return useDesktopNotifications((state) =>
     state.items.some(
       (item) =>
         item.kind === "completed" &&
-        // Older clients kept silent completions unread in their saved inbox.
-        isAlertingNotification(item, onlyWhenNeeded) &&
+        isUnreadNotification(item) &&
         item.environmentId === thread.environmentId &&
         (item.threadId === thread.threadId ||
           parentOf({ environmentId: item.environmentId, threadId: item.threadId }) ===

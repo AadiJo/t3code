@@ -8,6 +8,7 @@ import {
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import {
   isAlertingNotification,
+  unreadThreadCount,
   resultDetail,
 } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import * as Effect from "effect/Effect";
@@ -83,12 +84,7 @@ export const installElectronNotifications = Effect.fn("desktop.notifications.ins
     let appIconBadge = saved.appIconBadgeEnabled;
     let onlyWhenNeeded = saved.notificationsOnlyWhenNeeded;
     const applyDockBadge = () => {
-      if (mac)
-        app.setBadgeCount(
-          appIconBadge
-            ? state.items.filter((item) => isAlertingNotification(item, onlyWhenNeeded)).length
-            : 0,
-        );
+      if (mac) app.setBadgeCount(appIconBadge ? unreadThreadCount(state.items) : 0);
     };
     // Windows reports a toast click both on the live object and through activation.
     const opened = new Set<string>();

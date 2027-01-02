@@ -25,7 +25,7 @@ export const DesktopNotification = Schema.Struct({
   summary: Schema.optionalKey(Schema.String),
   /** Read only because this completion was silent. A delayed result can still alert. */
   autoRead: Schema.optionalKey(Schema.Boolean),
-  /** On a completion of a thread set to Quiet, which never alerts. */
+  /** On a completion of a quiet or muted thread, which never alerts or counts. */
   quiet: Schema.optionalKey(Schema.Literal(true)),
 });
 export type DesktopNotification = typeof DesktopNotification.Type;

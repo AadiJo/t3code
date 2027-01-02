@@ -2,7 +2,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { useParams, useNavigate } from "@tanstack/react-router";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { isAlertingNotification } from "@t3tools/client-runtime/state/thread-alert-kinds";
+import {
+  isThreadMuted,
+  isThreadQuiet,
+  unreadThreadCount,
+} from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
@@ -71,6 +75,9 @@ function EnvironmentNotifications({
           : [],
       ),
     );
+    const mutedThreadIds = new Set(
+      snapshot.threads.flatMap((thread) => (isThreadMuted(thread) ? [thread.id] : [])),
+    );
     const payload = {
       notificationMode,
       appIconBadge,
@@ -89,7 +96,13 @@ function EnvironmentNotifications({
           askedInSideChat.has(rawThread.id) ? null : (subagentRequests.get(rawThread.id) ?? null),
         );
         const status = resolveThreadListStatus(thread);
-        const result = unseenResultAttention(thread);
+        // A side chat has no menu of its own in the sidebar, so it follows its parent.
+        const muted =
+          mutedThreadIds.has(rawThread.id) ||
+          (rawThread.lineage.sideChat === true &&
+            rawThread.lineage.parentThreadId !== null &&
+            mutedThreadIds.has(rawThread.lineage.parentThreadId));
+        const result = muted ? null : unseenResultAttention(thread);
         const turnState = desktopTurnState(thread.latestRun, status);
         return [
           {
@@ -102,7 +115,8 @@ function EnvironmentNotifications({
             turnState,
             completedAt: turnState === "completed" ? (thread.latestRun?.completedAt ?? null) : null,
             result: result && { runId: result.runId, summary: result.summary },
-            quiet: rawThread.completionNotification === "quiet",
+            // A scheduled check that said nothing is not a finish either.
+            quiet: muted || isThreadQuiet(rawThread) || rawThread.latestRunQuiet === true,
             approval: thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval",
             input: thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input",
             archived: thread.archivedAt !== null,
@@ -177,8 +191,7 @@ export function DesktopNotificationCoordinator() {
       recordThreadVisit(thread, visitedAt);
     }
   }, [items, recordThreadVisit]);
-  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
-  const unreadCount = items.filter((item) => isAlertingNotification(item, onlyWhenNeeded)).length;
+  const unreadCount = unreadThreadCount(items);
   const appIconBadge = useClientSettings((settings) => settings.appIconBadgeEnabled);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- draws the inbox's alert count onto the Windows taskbar over IPC
   useEffect(() => {

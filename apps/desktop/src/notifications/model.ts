@@ -6,7 +6,7 @@ import {
   DesktopNotificationThread,
 } from "@t3tools/contracts/desktopNotifications";
 import {
-  isAlertingNotification,
+  isUnreadNotification,
   resultDetail,
 } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import * as Schema from "effect/Schema";
@@ -105,7 +105,7 @@ export function reconcileNotifications(
       ...(kind === "completed" && thread.quiet ? { quiet: true as const } : {}),
     };
     const entry =
-      !manualUnread && !read && !isAlertingNotification(item, snapshot.onlyWhenNeeded)
+      !manualUnread && !read && !isUnreadNotification(item)
         ? { ...item, read: true, autoRead: true }
         : item;
     created.unshift(entry);
@@ -237,6 +237,11 @@ export function reconcileNotifications(
       ((flag?.read ?? item.read) ||
         resolved ||
         (item.summary !== undefined && entry?.thread.result === null) ||
+        // Muted since it finished. One marked unread while muted carries its own quiet flag.
+        (item.kind === "completed" &&
+          item.summary === undefined &&
+          item.quiet !== true &&
+          entry?.thread.quiet === true) ||
         (entry !== undefined && seenTurnEnd(entry.thread, item.kind)));
     const clearAutoRead =
       item.autoRead &&

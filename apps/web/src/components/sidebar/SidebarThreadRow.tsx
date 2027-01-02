@@ -56,6 +56,7 @@ import {
   ClockIcon,
   FolderGit2Icon,
   GitBranchIcon,
+  BellOffIcon,
   PinIcon,
   PinOffIcon,
   SquarePenIcon,
@@ -125,6 +126,7 @@ import {
   UserAlertFilledIcon,
   UserFilledIcon,
 } from "../Icons";
+import { isThreadMuted } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
@@ -1252,11 +1254,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   // Historical threads stay read unless a new completion notification says otherwise.
   const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
-  const hasUnreadCompletionNotification = useUnreadDesktopCompletion(
-    threadRef,
-    sideChatParent,
-    onlyWhenNeeded,
-  );
+  const hasUnreadCompletionNotification = useUnreadDesktopCompletion(threadRef, sideChatParent);
   const sideChatAlert = useDesktopNotifications((state) =>
     sideChatNeedsUser(state.items, threadRef, sideChatParent),
   );
@@ -1752,6 +1750,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className="size-3 shrink-0 text-muted-foreground/65"
       />
     )
+  ) : null;
+  const mutedIndicator = isThreadMuted(thread.source) ? (
+    <BellOffIcon
+      aria-label={gt`Muted`}
+      role="img"
+      className="size-3 shrink-0 text-muted-foreground/65"
+    />
   ) : null;
 
   const hostPressureIcon = (
@@ -2267,6 +2272,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : multiline ? (
               titleLineItems
             ) : null}
+            {mutedIndicator}
             {pinIndicator}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
@@ -2514,6 +2520,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {pinIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
+              {mutedIndicator}
             </div>
             {sortable?.isDragging ? (
               dragDestination

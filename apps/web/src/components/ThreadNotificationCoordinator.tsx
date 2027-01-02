@@ -7,6 +7,8 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import { unseenResultAttention } from "@t3tools/client-runtime/state/thread-status";
 import {
+  isThreadMuted,
+  isThreadQuiet,
   resolveThreadAlertKinds,
   resultDetail,
 } from "@t3tools/client-runtime/state/thread-alert-kinds";
@@ -418,9 +420,15 @@ export function startThreadNotifications(
       inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded,
     } = getClientSettings();
+    const sideChatParentId = thread.lineage.sideChat ? thread.lineage.parentThreadId : null;
+    const muted =
+      isThreadMuted(thread.source) ||
+      (sideChatParentId !== null &&
+        isThreadMuted(watched.get(environmentId)?.previous.get(sideChatParentId)?.raw));
+    if (muted && kind !== "input") return;
     if (
       kind === "completion" &&
-      (thread.source.completionNotification === "quiet" ||
+      (isThreadQuiet(thread.source) ||
         !resolveThreadAlertKinds(notificationsOnlyWhenNeeded).notifyOnCompletion)
     )
       return;

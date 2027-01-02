@@ -20,6 +20,8 @@ const baseState: ThreadActionMenuState = {
   isRegeneratingTitle: false,
   isRunning: false,
   hasCompletedRun: true,
+  isMuted: false,
+  tabMove: null,
   supports: {
     settlement: true,
     autoSettleOptOut: true,
@@ -51,6 +53,7 @@ describe("buildThreadActionMenuItems", () => {
             "unsnooze",
             "rename",
             "regenerate-title",
+            "mute",
             "auto-settle",
             "notifications",
             "archive",
@@ -62,6 +65,7 @@ describe("buildThreadActionMenuItems", () => {
             "snooze",
             "rename",
             "regenerate-title",
+            "mute",
             "auto-settle",
             "notifications",
             "archive",
@@ -108,6 +112,7 @@ describe("buildSidebarThreadMenuItems", () => {
       ]);
     expect(disabled(items)).toEqual([
       "pin",
+      "mute",
       "rename",
       "regenerate-title",
       "organize",

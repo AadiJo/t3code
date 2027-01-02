@@ -907,6 +907,7 @@ type ThreadStatusInput = Pick<
         | "lastResultAt"
         | "latestRunPermissionDenied"
         | "completionNotification"
+        | "tags"
         | "resultAttention"
       >
     | undefined;

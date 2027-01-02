@@ -38,6 +38,10 @@ const useThreadTabStore = create<{
 const readThreadTabs = () =>
   resolveThreadTabs({ projects: readProjects(), threads: readVisibleThreadShells() });
 
+/** Read when a thread's menu opens. */
+export const readThreadTabMove: ThreadTabs["moveTarget"] = (thread) =>
+  readThreadTabs().moveTarget(thread);
+
 export function useThreadTabs(): ThreadTabs {
   return resolveThreadTabs({ projects: useProjects(), threads: useQuietThreadShells() });
 }

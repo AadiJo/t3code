@@ -149,6 +149,8 @@ import {
 import { captainMenuState, captainOfMenu } from "@t3tools/client-runtime/state/captain";
 import { readCaptainsFor, threadRefsOf, useMoveToCaptain } from "../hooks/useMoveToCaptain";
 import { useSetThreadCaptain } from "../hooks/useSetThreadCaptain";
+import { useThreadTagAction } from "../hooks/useSetThreadTag";
+import { isThreadMuted } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { newThreadOnBranch } from "../hooks/useThreadActionMenu";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
@@ -214,7 +216,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-tab";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { useScratchProject } from "../hooks/useScratchProject";
-import { type ThreadTab, useThreadTabs } from "../state/threadTab";
+import { readThreadTabMove, type ThreadTab, useThreadTabs } from "../state/threadTab";
 import { SidebarMachineFilter } from "./sidebar/SidebarMachineFilter";
 import { cn } from "~/lib/utils";
 import {
@@ -1646,6 +1648,7 @@ export default function Sidebar({
 
   const setThreadGroups = useSetThreadGroups();
   const setThreadCaptain = useSetThreadCaptain();
+  const runTagAction = useThreadTagAction();
   const moveToCaptain = useMoveToCaptain();
   const {
     outlines,
@@ -3739,6 +3742,8 @@ export default function Sidebar({
                   threadCanStartHandoff(thread.handoff) &&
                   readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+                isMuted: isThreadMuted(thread.source),
+                tabMove: readThreadTabMove(thread),
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
@@ -3803,6 +3808,12 @@ export default function Sidebar({
           case "keep-visible":
           case "hide-with-group":
             setThreadsKeptVisible([threadKey], clicked.value === "keep-visible");
+            return;
+          case "mute":
+          case "unmute":
+          case "move-to-build":
+          case "move-to-chat":
+            void runTagAction(threadRef, clicked.value);
             return;
           case "make-captain":
           case "end-captain":

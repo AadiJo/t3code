@@ -80,6 +80,9 @@ import {
 } from "@t3tools/client-runtime/state/captain";
 import { readCaptainsFor, useMoveToCaptain } from "./useMoveToCaptain";
 import { useSetThreadCaptain } from "./useSetThreadCaptain";
+import { useThreadTagAction } from "./useSetThreadTag";
+import { isThreadMuted } from "@t3tools/client-runtime/state/thread-alert-kinds";
+import { readThreadTabMove } from "../state/threadTab";
 import { useClientSettings } from "./useSettings";
 import { canTurnThreadIntoProject, useThreadActions } from "./useThreadActions";
 
@@ -151,6 +154,7 @@ export function useThreadActionMenu(input: {
     threadEnvironment.setCompletionNotification,
     { reportFailure: false },
   );
+  const runTagAction = useThreadTagAction();
   const handleNewThread = useNewThreadHandler();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -240,6 +244,8 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+        isMuted: isThreadMuted(thread.source),
+        tabMove: readThreadTabMove(thread),
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -317,6 +323,12 @@ export function useThreadActionMenu(input: {
           return;
         case "ungroup":
           void setThreadGroups(ungrouped([thread]));
+          return;
+        case "mute":
+        case "unmute":
+        case "move-to-build":
+        case "move-to-chat":
+          void runTagAction(threadRef, action);
           return;
         case "make-captain":
         case "end-captain":

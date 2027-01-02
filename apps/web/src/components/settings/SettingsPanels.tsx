@@ -971,7 +971,8 @@ export function GeneralSettingsPanel() {
             {...setting("app-icon-badge")}
             description={
               <T>
-                Show the number of unread notifications on the T3 Code icon in the Dock or taskbar.
+                Show how many threads finished or need you on the T3 Code icon in the Dock or
+                taskbar.
               </T>
             }
             control={

@@ -9,7 +9,7 @@ import { useState } from "react";
 import { T, useGT } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  isAlertingNotification,
+  isUnreadNotification,
   resultDetail,
 } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import type {
@@ -43,7 +43,6 @@ const colors = {
 export function SidebarNotifications() {
   const items = useDesktopNotifications((state) => state.items);
   const enabled = useClientSettings((settings) => settings.notificationInboxEnabled);
-  const onlyWhenNeeded = useClientSettings((settings) => settings.notificationsOnlyWhenNeeded);
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const navigate = useNavigate();
@@ -56,7 +55,7 @@ export function SidebarNotifications() {
     completed: gt`Turn completed`,
   };
   // Quiet completions are listed only under All, where they can still be read.
-  const unread = items.filter((item) => isAlertingNotification(item, onlyWhenNeeded));
+  const unread = items.filter(isUnreadNotification);
   const visible = showAll ? items : unread;
   const readable = visible.filter((item) => !item.read);
   const report = () =>

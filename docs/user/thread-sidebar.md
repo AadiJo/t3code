@@ -5,8 +5,9 @@
 On web and desktop, **Build** lists threads that belong to a project and **Chat** lists threads
 without one, ordered by date. Each tab reopens the thread you last had open in it, and a dot means a
 thread in the other tab needs you. **New chat** starts right away without a project. Choosing **Turn
-into project** or **Move to project…** moves a chat to Build. A group that contains any project thread
-stays whole in Build.
+into project** or **Move to project…** moves a chat to Build. To keep a chat in Build without giving it
+a project, right-click it and choose **Move to Build**; **Move to Chat** puts it back. A group that
+contains any Build thread stays whole in Build.
 
 ## Review desktop notifications
 
@@ -17,8 +18,8 @@ in the app while it has focus, and as system notifications while it does not.
 Completed turns do not show popups while T3 Code has focus. They still appear in
 the notification menu and contribute to the thread's Done indicator while unread.
 
-The unread count shows on the Dock icon on macOS and on the taskbar icon on Windows. To hide it,
-turn off **App icon badge** in **Settings → General → Notifications**. Open the
+The Dock icon on macOS and the taskbar icon on Windows count every thread that finished or needs you,
+even when finished turns show no alert. To hide the count, turn off **App icon badge** in **Settings → General → Notifications**. Open the
 related thread or mark a notification as read to clear its unread state, remove its system
 notification, and reduce that count. Marking a completed turn as read also clears the thread's
 Done indicator. Settling or snoozing a thread marks its notifications as read. This does not
@@ -28,6 +29,9 @@ alert does not mark it as read.
 Notifications and read state are saved on this computer. T3 Code must be running and connected
 to receive new alerts. Choose the alert and sound behavior in **Settings → General → Thread
 notifications**. Allow notifications for T3 Code in macOS System Settings or Windows Settings.
+
+To silence one thread's finished turns on all your computers, right-click it and choose **Mute**. Its
+questions, approvals and failures still alert and count. Phone alerts are not affected.
 
 ## Start a thread
 

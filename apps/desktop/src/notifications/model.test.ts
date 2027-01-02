@@ -48,9 +48,9 @@ describe("results the user was asked to read", () => {
   const completed = thread({ turnState: "completed", completedAt: now, readState: "unread" });
   const unread = (state: NotificationState) => state.items.filter((item) => !item.read);
 
-  it("keeps a silent follow-up read without acknowledging a previous result", () => {
+  it("keeps a quiet follow-up read without acknowledging a previous result", () => {
     const flagged = reconcileNotifications(baseline(), snapshot({ ...completed, result }), now);
-    const next = { ...completed, turnId: "turn-2", result };
+    const next = { ...completed, turnId: "turn-2", result, quiet: true };
     const silent = reconcileNotifications(
       flagged.state,
       { ...snapshot(next), onlyWhenNeeded: true },

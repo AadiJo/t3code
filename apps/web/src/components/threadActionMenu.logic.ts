@@ -3,6 +3,7 @@ import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 import type { ThreadCompletionNotification, ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import type { ThreadTab } from "@t3tools/client-runtime/state/thread-tab";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -28,6 +29,10 @@ export type ThreadActionMenuId =
   | GroupMenuId
   | "keep-visible"
   | "hide-with-group"
+  | "mute"
+  | "unmute"
+  | "move-to-build"
+  | "move-to-chat"
   | "make-captain"
   | "end-captain"
   | CaptainMoveMenuId
@@ -163,6 +168,9 @@ export interface ThreadActionMenuState {
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  readonly isMuted: boolean;
+  /** The sidebar tab it can move to. Null when its project decides. */
+  readonly tabMove: ThreadTab | null;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
 }
@@ -446,6 +454,21 @@ function lockForReadOnly(
   });
 }
 
+function muteItem(isMuted: boolean, resolve: MessageResolver) {
+  return isMuted
+    ? { id: "unmute" as const, label: resolve(msg("Unmute")) }
+    : { id: "mute" as const, label: resolve(msg("Mute")) };
+}
+
+function tabMoveItems(tabMove: ThreadTab | null, resolve: MessageResolver) {
+  if (tabMove === null) return [];
+  return [
+    tabMove === "build"
+      ? { id: "move-to-build" as const, label: resolve(msg("Move to Build")) }
+      : { id: "move-to-chat" as const, label: resolve(msg("Move to Chat")) },
+  ];
+}
+
 function newThreadOnBranchItem(branch: string, resolve: MessageResolver) {
   return {
     id: "new-thread-on-branch" as const,
@@ -507,6 +530,7 @@ export function buildSidebarThreadMenuItems(
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")) }]
       : []),
+    muteItem(state.isMuted, resolve),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.grouped !== undefined
@@ -573,6 +597,7 @@ export function buildSidebarThreadMenuItems(
             },
           ]
         : []),
+      ...tabMoveItems(state.tabMove, resolve),
       ...submenuOrSingle(
         {
           id: "organize",
@@ -718,6 +743,11 @@ export function buildThreadActionMenuItems(
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
       : []),
+    { ...muteItem(state.isMuted, resolve), icon: state.isMuted ? "bell" : "bell-off" },
+    ...tabMoveItems(state.tabMove, resolve).map((item) => ({
+      ...item,
+      icon: state.tabMove === "build" ? "hammer" : "messages-square",
+    })),
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
       : []),

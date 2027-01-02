@@ -1,3 +1,4 @@
+import { isThreadQuiet } from "./threadAlertKinds.ts";
 import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
 import { hasUnseenPermissionDenial, hasUnseenRunFailure } from "./threadSettled.ts";
 
@@ -41,7 +42,7 @@ export type ThreadUnseenCompletionInput = Pick<EnvironmentThreadShell, "latestRu
   readonly source?:
     | Pick<
         EnvironmentThreadShell["source"],
-        "latestRunQuiet" | "lastResultAt" | "resultAttention" | "completionNotification"
+        "latestRunQuiet" | "lastResultAt" | "resultAttention" | "completionNotification" | "tags"
       >
     | undefined;
   readonly settledOverride?: EnvironmentThreadShell["settledOverride"] | undefined;
@@ -68,7 +69,7 @@ export function hasUnseenCompletion(thread: ThreadUnseenCompletionInput): boolea
   // Keep silent successes read locally without visiting away a pending or late result.
   if (
     thread.latestRun?.status === "completed" &&
-    (thread.onlyWhenNeeded || thread.source?.completionNotification === "quiet") &&
+    (thread.onlyWhenNeeded || isThreadQuiet(thread.source)) &&
     lastVisitedAtMs !== completedAtMs - 1 &&
     !unseenResultAttention(thread)
   )

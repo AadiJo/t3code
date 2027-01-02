@@ -194,6 +194,11 @@ export interface SetThreadCaptainInput extends ThreadCommandInput {
   readonly captain: boolean;
 }
 
+export interface SetThreadTagInput extends ThreadCommandInput {
+  readonly tag: string;
+  readonly tagged: boolean;
+}
+
 export interface AssignThreadCaptainInput extends ThreadCommandInput {
   /** The captain to move it to, or the one to take it back from. */
   readonly move: { readonly to: ThreadId } | { readonly from: ThreadId };
@@ -1005,6 +1010,18 @@ export const setThreadCaptain = Effect.fn("EnvironmentCommands.setThreadCaptain"
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     captain: input.captain,
+  });
+});
+
+export const setThreadTag = Effect.fn("EnvironmentCommands.setThreadTag")(function* (
+  input: SetThreadTagInput,
+) {
+  return yield* dispatch({
+    type: "thread.tag.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    tag: input.tag,
+    tagged: input.tagged,
   });
 });
 
